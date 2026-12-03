@@ -1,0 +1,74 @@
+{
+  "STREAM": {
+    "fields": [
+      "Date",
+      "Description",
+      "Debit (INR)"
+    ],
+    "rows": [
+      [
+        "01-04-2025",
+        "IMPS-NEFT CR-UTIB0001234-ABC INFRA",
+        "\u2014"
+      ],
+      [
+        "02-04-2025",
+        "UPI/P2M/Google Pay",
+        "\u2014"
+      ],
+      [
+        "03-04-2025",
+        "ATM CASH WITHDRAWAL - MADHAPUR",
+        "10,000.00"
+      ]
+    ]
+  },
+  "LATTICE": {
+    "fields": [
+      "Line",
+      "Qty",
+      "Total"
+    ],
+    "rows": [
+      [
+        "1",
+        "2",
+        "31.90"
+      ],
+      [
+        "2",
+        "3",
+        "57.45"
+      ],
+      [
+        "3",
+        "4",
+        "89.40"
+      ]
+    ]
+  },
+  "OCRSTREAM": {
+    "fields": [
+      "Date",
+      "Description",
+      "Balance"
+    ],
+    "rows": [
+      [
+        "01/10/2026",
+        "Salary credit",
+        "26250.00"
+      ],
+      [
+        "02/10/2026",
+        "City council rates",
+        "26209.25"
+      ],
+      [
+        "03/10/2026",
+        "Supermarket groceries",
+        "26151.25"
+      ]
+    ]
+  }
+}
