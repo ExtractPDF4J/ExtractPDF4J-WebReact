@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "backend": "python3 backend/server.py",
+    "setup:engine": "python3 backend/setup_engine.py",
+    "demo": "python3 scripts/start_demo.py",
+    "test:backend": "python3 -m unittest discover -s . -p test_demo.py -v"
   },
   "dependencies": {
     "lucide-react": "^0.453.0",

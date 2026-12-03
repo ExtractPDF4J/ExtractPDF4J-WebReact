@@ -1,0 +1,11 @@
+node_modules/
+docs/
+backend/engine
+__pycache__/
+*.pyc
+.env
+.env.local
+java-project/output/
+java-project/.idea/workspace.xml
+*.webm
+*.mp4
