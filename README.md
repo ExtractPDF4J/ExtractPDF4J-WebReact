@@ -108,7 +108,7 @@ Open http://127.0.0.1:8765/#demo. The image includes the React build, Java CLI a
 
 ## Static hosting / GitHub Pages
 
-`npm run build` still creates a GitHub Pages-compatible landing page under `docs/` with relative asset URLs. To commit generated output for Pages, use `git add -f docs` and configure Pages to serve `main /docs` after review.
+`npm run build` still creates a GitHub Pages-compatible landing page under `docs/` with relative asset URLs. The generated `docs/` output is tracked because this repository publishes GitHub Pages from `main /docs`. After frontend changes, run `npm ci && npm run build` and commit the updated `docs/` files. `public/.nojekyll` is copied into `docs/.nojekyll`, so Pages serves the Vite output directly instead of running Jekyll. The Pages build check rebuilds the site and rejects missing or stale output.
 
 **Static hosting alone cannot execute Java extraction.** Use the local backend and launcher for the working demo. The frontend reports a connection error if no extraction API is available. Deploying this local demo as a public upload service would require a separate production hosting and security design.
 
