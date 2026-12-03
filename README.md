@@ -110,6 +110,8 @@ Open http://127.0.0.1:8765/#demo. The image includes the React build, Java CLI a
 
 `npm run build` still creates a GitHub Pages-compatible landing page under `docs/` with relative asset URLs. The generated `docs/` output is tracked because this repository publishes GitHub Pages from `main /docs`. After frontend changes, run `npm ci && npm run build` and commit the updated `docs/` files. `public/.nojekyll` is copied into `docs/.nojekyll`, so Pages serves the Vite output directly instead of running Jekyll. The Pages build check rebuilds the site and rejects missing or stale output.
 
+The synthetic PDFs are published under `public/samples` and copied into the Pages build. Preview URLs respect the Vite base path, including the `/ExtractPDF4J-WebReact/` project prefix. On GitHub Pages, the demo clearly shows that it supports PDF preview and disables live extraction until a backend is available.
+
 **Static hosting alone cannot execute Java extraction.** Use the local backend and launcher for the working demo. The frontend reports a connection error if no extraction API is available. Deploying this local demo as a public upload service would require a separate production hosting and security design.
 
 ## Processing limits and privacy
