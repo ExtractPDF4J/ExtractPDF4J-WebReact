@@ -1,152 +1,543 @@
-import Brand from '../Brand.jsx'
-import { useState } from 'react'
-import { Github, BookOpen, Download, Shield, Boxes, ScanLine, FileText, ChevronRight, Copy } from 'lucide-react'
+import { useState } from "react";
+import {
+  Github,
+  BookOpen,
+  FileText,
+  Grid2X2,
+  ScanLine,
+  Code2,
+  Layers3,
+  Braces,
+  Table2,
+  Copy,
+  Check,
+  Menu,
+  X,
+  ChevronRight,
+  Download,
+} from "lucide-react";
+import Brand from "../Brand.jsx";
+import data from "./preview-data.json";
+import "./product-home.css";
 
-export default function ExtractPDF4JLanding(){
-  const [copied, setCopied] = useState(false)
-  const maven = `<dependency>
-  <groupId>io.github.extractpdf4j</groupId>
-  <artifactId>extractpdf4j-core</artifactId>
-  <version>2.3.1</version>
-</dependency>`
+const DOCS = "https://extractpdf4j.github.io/ExtractPDF4J/";
+const REPO = "https://github.com/ExtractPDF4J/ExtractPDF4J";
+const WEB = "https://github.com/ExtractPDF4J/ExtractPDF4J-WebReact";
+const modes = {
+  STREAM: {
+    title: "Text-based PDFs",
+    icon: FileText,
+    file: "statement.pdf",
+    pages: 2,
+    path: "stream",
+    description:
+      "Recover table columns from text alignment and spacing, even when there are no visible borders.",
+  },
+  LATTICE: {
+    title: "Ruled tables",
+    icon: Grid2X2,
+    file: "invoice.pdf",
+    pages: 2,
+    path: "lattice",
+    description:
+      "Follow visible horizontal and vertical lines to identify cells and keep their values together.",
+  },
+  OCRSTREAM: {
+    title: "Scanned documents",
+    icon: ScanLine,
+    file: "scanned.pdf",
+    pages: 1,
+    path: "ocr-stream",
+    description:
+      "Recognise text in page images with Tesseract, then organise the recognised words into columns.",
+  },
+};
+const examples = {
+  Maven: `<dependency>\n  <groupId>io.github.extractpdf4j</groupId>\n  <artifactId>extractpdf4j-core</artifactId>\n  <version>2.3.1</version>\n</dependency>`,
+  Java: `import com.extractpdf4j.parsers.StreamParser;\nimport com.extractpdf4j.helpers.Table;\nimport java.util.List;\n\nvar parser = new StreamParser("statement.pdf");\nList<Table> tables = parser.pages("all").parse();\n\nfor (Table table : tables) {\n    System.out.println(table.toCSV(','));\n}`,
+  CLI: [
+    "java -jar extractpdf4j-cli-2.3.1.jar \\",
+    "  statement.pdf \\",
+    "  --mode STREAM --pages all \\",
+    "  --out transactions.csv",
+  ].join("\n"),
+};
 
-  const handleCopy = async () => {
+function Preview() {
+  const [mode, setMode] = useState("STREAM");
+  const [format, setFormat] = useState("Table");
+  const sample = modes[mode];
+  const result = data[mode];
+  return (
+    <div className="hp-preview" aria-label="Synthetic sample output preview">
+      <div className="hp-preview-bar">
+        <div className="hp-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+        <span>ExtractPDF4J workspace</span>
+        <b>SYNTHETIC EXAMPLE</b>
+      </div>
+      <div className="hp-preview-body">
+        <div className="hp-file">
+          <span className="hp-file-icon">
+            <FileText size={23} />
+          </span>
+          <div>
+            <strong>{sample.file}</strong>
+            <small>
+              {sample.title} · {sample.pages}{" "}
+              {sample.pages === 1 ? "page" : "pages"}
+            </small>
+          </div>
+          <span className="hp-file-type">PDF</span>
+        </div>
+        <div className="hp-modes" aria-label="Sample extraction strategy">
+          {Object.keys(modes).map((key) => (
+            <button
+              key={key}
+              aria-pressed={mode === key}
+              onClick={() => setMode(key)}
+            >
+              {key}
+            </button>
+          ))}
+        </div>
+        <div className="hp-flow">
+          <span />
+          <Layers3 size={17} />
+          <span />
+          <p>Structured table output</p>
+        </div>
+        <div className="hp-output">
+          <div className="hp-output-head">
+            <strong>
+              <Table2 size={15} /> Extracted rows
+            </strong>
+            <div>
+              {["Table", "JSON"].map((key) => (
+                <button
+                  key={key}
+                  aria-pressed={format === key}
+                  onClick={() => setFormat(key)}
+                >
+                  {key}
+                </button>
+              ))}
+            </div>
+          </div>
+          {format === "Table" ? (
+            <div className="hp-table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {result.fields.map((field) => (
+                      <th key={field}>{field}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.rows.map((row, i) => (
+                    <tr key={i}>
+                      {row.map((value, j) => (
+                        <td key={j} title={value}>
+                          {value}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <pre className="hp-json">
+              {JSON.stringify(
+                result.rows.map((row) =>
+                  Object.fromEntries(
+                    result.fields.map((field, i) => [field, row[i]]),
+                  ),
+                ),
+                null,
+                2,
+              )}
+            </pre>
+          )}
+        </div>
+        <div className="hp-preview-meta">
+          <span>
+            <Braces size={14} /> CSV · JSON · Java objects
+          </span>
+          <span>Selected fields shown</span>
+        </div>
+      </div>
+      <div className="hp-preview-note">
+        <BookOpen size={14} />
+        <span>
+          Verified sample output. This preview does not run extraction.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export default function ExtractPDF4JLanding() {
+  const [menu, setMenu] = useState(false);
+  const [tab, setTab] = useState("Maven");
+  const [copied, setCopied] = useState("");
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(maven)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1600)
-    } catch (err) {
-      console.error('Failed to copy to clipboard', err)
-      alert('Failed to copy to clipboard')
+      await navigator.clipboard.writeText(examples[tab]);
+      setCopied("Copied");
+      setTimeout(() => setCopied(""), 1800);
+    } catch {
+      setCopied("Select the code to copy manually.");
     }
   }
-
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 antialiased">
-      <header className="sticky top-0 z-40 backdrop-blur supports-[backdrop-filter]:bg-neutral-950/70 border-b border-white/10">
-        <div className="mx-auto max-w-7xl px-4 py-3 flex items-center justify-between">
+    <div className="hp-site">
+      <a className="hp-skip" href="#main-content">
+        Skip to content
+      </a>
+      <header className="hp-header">
+        <div className="hp-container hp-header-inner">
           <Brand />
-          <nav className="hidden md:flex items-center gap-6 text-sm text-neutral-300">
-            <a href="#features" className="hover:text-white transition">Features</a>
-            <a href="#install" className="hover:text-white transition">Install</a>
-            <a href={'https://extractpdf4j.github.io/ExtractPDF4J/'} className="hover:text-white transition">Docs</a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <a href="#demo" className="rounded-xl bg-sky-500 px-3 py-2 text-sm font-semibold text-neutral-950">Try the demo</a>
-            <a href="https://github.com/ExtractPDF4J/ExtractPDF4J" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 transition px-3 py-2 text-sm">
-              <Github className="size-4" /> GitHub
+          <nav
+            aria-label="Main navigation"
+            className={"hp-nav" + (menu ? " is-open" : "")}
+          >
+            <a href="#capabilities" onClick={() => setMenu(false)}>
+              Product
             </a>
-          </div>
+            <a href="#workflow" onClick={() => setMenu(false)}>
+              How it works
+            </a>
+            <a href="#developers" onClick={() => setMenu(false)}>
+              Developers
+            </a>
+            <a href={DOCS}>Documentation</a>
+          </nav>
+          <a
+            className="hp-button hp-github"
+            href={REPO}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Github size={17} /> GitHub
+          </a>
+          <button
+            className="hp-mobile-toggle"
+            aria-label={menu ? "Close navigation" : "Open navigation"}
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
         </div>
       </header>
-
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 -z-10">
-          <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-[36rem] w-[36rem] rounded-full bg-sky-500/20 blur-3xl" />
-          <div className="absolute top-1/3 -left-32 h-72 w-72 rounded-full bg-fuchsia-500/10 blur-3xl" />
-          <div className="absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-cyan-400/10 blur-3xl" />
-        </div>
-        <div className="mx-auto max-w-7xl px-4 py-20 md:py-28">
-          <div className="mx-auto max-w-3xl text-center">
-            <img src={import.meta.env.BASE_URL + 'brand/extractpdf4j-logo.png'} alt="ExtractPDF4J" width="160" height="160" className="mx-auto mb-6" />
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-neutral-300">
-              JVM-native • Stream + Lattice + OCR <ChevronRight className="size-3" />
-              <a href="#features" className="underline underline-offset-2 hover:text-white">See what’s inside</a>
-            </p>
-            <h1 className="mt-6 text-4xl md:text-6xl font-semibold tracking-tight">
-              Extract tables from PDFs — <span className="bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">text or scanned</span> — in Java
-            </h1>
-            <p className="mt-5 text-neutral-300 text-lg md:text-xl">
-              Turn PDF tables into structured data in Java. Extract rows from text-based and scanned documents, then use the results in your applications.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <a href="https://github.com/ExtractPDF4J/ExtractPDF4J" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 px-5 py-3 font-medium text-neutral-900 shadow-lg hover:shadow-xl active:scale-[.99]">
-                <Github className="size-5" /> Star on GitHub
-              </a>
-              <a href={'https://extractpdf4j.github.io/ExtractPDF4J/'} className="inline-flex items-center gap-2 rounded-2xl border border-white/15 px-5 py-3 font-medium hover:bg-white/10">
-                <BookOpen className="size-5" /> Documentation
-              </a>
+      <main id="main-content">
+        <section className="hp-hero">
+          <div className="hp-container hp-hero-grid">
+            <div className="hp-hero-copy">
+              <p className="hp-eyebrow">
+                <span /> THE JAVA PDF EXTRACTION LIBRARY
+              </p>
+              <h1>
+                Turn PDF tables
+                <br />
+                into <span>usable data.</span>
+              </h1>
+              <p className="hp-hero-description">
+                Bring structure to your documents. Extract tables from
+                text-based and scanned PDFs with a Java library built for your
+                application workflows.
+              </p>
+              <div className="hp-actions">
+                <a className="hp-button hp-primary" href={DOCS + "quickstart/"}>
+                  Start building
+                </a>
+                <a className="hp-button" href="#demo">
+                  Explore the demo
+                </a>
+              </div>
+              <div className="hp-hero-facts">
+                <span>
+                  <Code2 size={15} /> Java 17+
+                </span>
+                <span>Apache 2.0</span>
+                <span>Open source</span>
+              </div>
+            </div>
+            <Preview />
+          </div>
+        </section>
+        <div className="hp-foundation">
+          <div className="hp-container hp-foundation-inner">
+            <span>Fits your Java stack</span>
+            <div>
+              <strong>PDFBox</strong>
+              <strong>Tesseract OCR</strong>
+              <strong>OpenCV</strong>
+              <strong>Maven</strong>
+              <strong>CSV & JSON</strong>
             </div>
           </div>
         </div>
-      </section>
-
-      <div className="mx-auto max-w-7xl px-4">
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-sm text-neutral-400">
-          Java 17+ • Apache 2.0 • PDFBox • Tesseract • OpenCV
-        </div>
-      </div>
-
-      <section id="features" className="mx-auto max-w-7xl px-4 py-16 md:py-20">
-        <div className="grid gap-6 md:grid-cols-3">
-          <FeatureCard icon={<Boxes className="size-5" />} title="Stream & Lattice">
-            Extract tables from text-based PDFs using text alignment or visible cell borders. Choose STREAM for spaced columns and LATTICE for ruled grids.
-          </FeatureCard>
-          <FeatureCard icon={<ScanLine className="size-5" />} title="OCR for Scans">
-            Integrated OCR layer for image-based PDFs and noisy scans so your extraction doesn’t stop at vectors.
-          </FeatureCard>
-          <FeatureCard icon={<Shield className="size-5" />} title="Built for Java">
-            Use the library in your Java applications, process selected pages, and export table data as CSV or JSON.
-          </FeatureCard>
-        </div>
-      </section>
-
-      <section id="install" className="mx-auto max-w-7xl px-4 pb-16">
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-white/10 to-white/5 p-6 md:p-8">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <h3 className="text-xl font-semibold">Install (Maven)</h3>
-            <button onClick={handleCopy} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm hover:bg-white/10">
-              <Copy className="size-4" /> {copied ? 'Copied!' : 'Copy'}
-            </button>
+        <section id="capabilities" className="hp-section">
+          <div className="hp-container">
+            <div className="hp-section-heading">
+              <div>
+                <p className="hp-eyebrow">
+                  THE RIGHT APPROACH FOR EACH DOCUMENT
+                </p>
+                <h2>
+                  Different PDFs.
+                  <br />
+                  One extraction library.
+                </h2>
+              </div>
+              <p>
+                Text alignment, visible borders and scanned images need
+                different strategies. Choose the parser that fits your document.
+              </p>
+            </div>
+            <div className="hp-capabilities">
+              {Object.entries(modes).map(([key, value]) => {
+                const Icon = value.icon;
+                return (
+                  <article key={key}>
+                    <div className="hp-capability-top">
+                      <span>
+                        <Icon size={24} />
+                      </span>
+                      <small>{key}</small>
+                    </div>
+                    <h3>{value.title}</h3>
+                    <p>{value.description}</p>
+                    <a href={DOCS + "how-it-works/" + value.path + "/"}>
+                      Explore the parser <ChevronRight size={15} />
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+            <aside className="hp-hybrid">
+              <Layers3 size={22} />
+              <div>
+                <strong>Not sure which strategy to choose?</strong>
+                <p>
+                  HYBRID compares extraction strategies per page. Inspect the
+                  output to decide whether it meets your needs.
+                </p>
+              </div>
+              <a href={DOCS + "how-it-works/hybrid/"}>Read about HYBRID</a>
+            </aside>
           </div>
-          <pre className="mt-4 overflow-x-auto rounded-xl bg-neutral-900 p-4 text-sm text-neutral-200">{maven}</pre>
-          <div className="mt-4 flex flex-wrap gap-2 text-sm text-neutral-300">
-            <a href="https://github.com/ExtractPDF4J/ExtractPDF4J/releases" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 hover:bg-white/20"><Download className="size-4"/> Releases</a>
-            <a href={'https://extractpdf4j.github.io/ExtractPDF4J/'} className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 hover:bg-white/20"><BookOpen className="size-4"/> Read the docs</a>
+        </section>
+        <section id="developers" className="hp-developers">
+          <div className="hp-container hp-developer-grid">
+            <div>
+              <p className="hp-eyebrow">
+                FROM YOUR FIRST TABLE TO YOUR WORKFLOW
+              </p>
+              <h2>
+                A small integration.
+                <br />A useful building block.
+              </h2>
+              <p className="hp-developer-copy">
+                Add the library, select a parser and work with the extracted
+                rows. Export CSV or JSON, or pass table objects into the next
+                step of your Java application.
+              </p>
+              <ul>
+                <li>
+                  <Check size={17} /> Select the pages you need
+                </li>
+                <li>
+                  <Check size={17} /> Choose a document-specific strategy
+                </li>
+                <li>
+                  <Check size={17} /> Inspect and export the resulting tables
+                </li>
+              </ul>
+              <a className="hp-doc-link" href={DOCS + "quickstart/"}>
+                Read the quickstart <BookOpen size={17} />
+              </a>
+            </div>
+            <div className="hp-code">
+              <div className="hp-code-toolbar">
+                <div role="tablist" aria-label="Integration examples">
+                  {Object.keys(examples).map((key) => (
+                    <button
+                      key={key}
+                      id={"example-" + key}
+                      role="tab"
+                      aria-selected={tab === key}
+                      aria-controls="integration-code"
+                      onClick={() => {
+                        setTab(key);
+                        setCopied("");
+                      }}
+                    >
+                      {key}
+                    </button>
+                  ))}
+                </div>
+                <button onClick={copy} aria-label="Copy integration code">
+                  {copied === "Copied" ? (
+                    <Check size={16} />
+                  ) : (
+                    <Copy size={16} />
+                  )}
+                  <span>{copied === "Copied" ? "Copied" : "Copy"}</span>
+                </button>
+              </div>
+              <pre
+                id="integration-code"
+                role="tabpanel"
+                aria-labelledby={"example-" + tab}
+              >
+                <code>{examples[tab]}</code>
+              </pre>
+              <div className="hp-code-meta">
+                <span>ExtractPDF4J 2.3.1</span>
+                <span role="status">
+                  {copied && copied !== "Copied" ? copied : "Java 17 or newer"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="workflow" className="hp-section">
+          <div className="hp-container">
+            <div className="hp-workflow-heading">
+              <p className="hp-eyebrow">A CLEAR PATH FROM INPUT TO OUTPUT</p>
+              <h2>Keep your documents moving.</h2>
+              <p>Use extraction as one step in a workflow you control.</p>
+            </div>
+            <div className="hp-workflow">
+              <article>
+                <span>01</span>
+                <FileText size={25} />
+                <h3>Start with your PDF</h3>
+                <p>
+                  Use a text-based document, a ruled table or a scanned page.
+                  Begin with a sample you can validate.
+                </p>
+              </article>
+              <article>
+                <span>02</span>
+                <Code2 size={25} />
+                <h3>Run the right parser</h3>
+                <p>
+                  Select STREAM, LATTICE or OCRSTREAM to match the document
+                  structure, or explore HYBRID.
+                </p>
+              </article>
+              <article>
+                <span>03</span>
+                <Download size={25} />
+                <h3>Put the rows to work</h3>
+                <p>
+                  Review the extracted values, export CSV or JSON, and pass
+                  validated data to your application.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+        <section className="hp-resources">
+          <div className="hp-container hp-resource-grid">
+            <div>
+              <p className="hp-eyebrow">EXPLORE BEFORE YOU INTEGRATE</p>
+              <h2>
+                See the details. <br />
+                Build with context.
+              </h2>
+            </div>
+            <a className="hp-resource" href="#demo">
+              <Table2 size={23} />
+              <h3>Explore the samples</h3>
+              <p>
+                Preview synthetic documents and find instructions for running
+                live extraction locally.
+              </p>
+              <span>
+                Open the demo <ChevronRight size={15} />
+              </span>
+            </a>
+            <a className="hp-resource" href={DOCS}>
+              <BookOpen size={23} />
+              <h3>Go deeper in the docs</h3>
+              <p>
+                Read parser guides, OCR setup, API references and working Java
+                examples.
+              </p>
+              <span>
+                Open documentation <ChevronRight size={15} />
+              </span>
+            </a>
+          </div>
+        </section>
+        <section className="hp-cta">
+          <div className="hp-container hp-cta-inner">
+            <div>
+              <p className="hp-eyebrow">OPEN SOURCE. BUILT FOR JAVA.</p>
+              <h2>Build your next PDF workflow.</h2>
+              <p>
+                Start with a sample. Understand the output. Make it part of your
+                application.
+              </p>
+            </div>
+            <div>
+              <a className="hp-button hp-primary" href={DOCS + "quickstart/"}>
+                Get started
+              </a>
+              <a
+                className="hp-button"
+                href={REPO}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Github size={17} /> View on GitHub
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer className="hp-footer">
+        <div className="hp-container hp-footer-grid">
+          <div>
+            <Brand />
+            <p>
+              Structured data from PDF tables.
+              <br />A reusable part of your Java workflow.
+            </p>
+          </div>
+          <div>
+            <h3>Product</h3>
+            <a href="#capabilities">Extraction modes</a>
+            <a href="#demo">Sample documents</a>
+            <a href={REPO + "/releases"}>Releases</a>
+          </div>
+          <div>
+            <h3>Developers</h3>
+            <a href={DOCS}>Documentation</a>
+            <a href={DOCS + "quickstart/"}>Quickstart</a>
+            <a href={DOCS + "apidocs/index.html"}>Java API reference</a>
+          </div>
+          <div>
+            <h3>Open source</h3>
+            <a href={REPO}>Java library</a>
+            <a href={WEB}>Web app source</a>
+            <a href={REPO + "/issues"}>Report an issue</a>
           </div>
         </div>
-      </section>
-
-      <section id="docs" className="mx-auto max-w-7xl px-4 pb-24">
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-6 md:p-8">
-          <div className="flex items-center gap-2"><FileText className="size-5 text-sky-400" /><h3 className="text-xl font-semibold">Documentation</h3></div>
-          <p className="mt-3 text-neutral-300">Get started quickly with examples for Stream, Lattice, and OCR modes. Learn how to handle multi-page tables and complex layouts.</p>
-          <div className="mt-5 grid gap-3 md:grid-cols-3">
-            <DocLink title="Quick Start" href={'https://extractpdf4j.github.io/ExtractPDF4J/quickstart/'} />
-            <DocLink title="Stream vs Lattice" href={'https://extractpdf4j.github.io/ExtractPDF4J/how-it-works/overview/'} />
-            <DocLink title="OCR / Scanned PDFs" href={'https://extractpdf4j.github.io/ExtractPDF4J/how-it-works/ocr-stream/'} />
-          </div>
-        </div>
-      </section>
-
-      <footer className="border-t border-white/10">
-        <div className="mx-auto max-w-7xl px-4 py-10 text-sm text-neutral-400 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p>© {new Date().getFullYear()} ExtractPDF4J • Apache-2.0</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <a href="https://github.com/ExtractPDF4J/ExtractPDF4J-WebReact" target="_blank" rel="noopener noreferrer" className="hover:text-white">Web app source</a>
-            <a href="https://github.com/ExtractPDF4J/ExtractPDF4J" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 hover:text-white"><Github className="size-4"/> GitHub</a>
-            <a href={'https://extractpdf4j.github.io/ExtractPDF4J/'} className="inline-flex items-center gap-2 hover:text-white"><BookOpen className="size-4"/> Docs</a>
-          </div>
+        <div className="hp-container hp-footer-bottom">
+          <span>© {new Date().getFullYear()} ExtractPDF4J</span>
+          <span>Apache License 2.0</span>
         </div>
       </footer>
     </div>
-  )
-}
-
-function FeatureCard({ icon, title, children}){
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-      <div className="flex items-center gap-2 text-sky-400">{icon}<span className="font-semibold text-white">{title}</span></div>
-      <p className="mt-3 text-neutral-300 text-sm leading-relaxed">{children}</p>
-    </div>
-  )
-}
-
-function DocLink({ title, href }){
-  return (
-    <a href={href} className="group inline-flex items-center justify-between rounded-xl border border-white/10 bg-neutral-900 px-4 py-3 hover:bg-neutral-800">
-      <span>{title}</span>
-      <ChevronRight className="size-4 text-neutral-400 group-hover:text-white transition" />
-    </a>
-  )
+  );
 }
