@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Brand from '../Brand.jsx'
 import ScreenRecorder from './ScreenRecorder.jsx'
 import './demo.css'
 
@@ -80,9 +81,9 @@ export default function ExtractionDemo() {
 
   return <div className="pdf-demo">
     <header className="demo-header">
-      <a href="#" className="demo-brand">Extract<span>PDF</span>4J</a>
+      <Brand />
       <span className="demo-eyebrow">JAVA PDF EXTRACTION</span>
-      <a href="https://github.com/ExtractPDF4J/ExtractPDF4J" target="_blank" rel="noreferrer">View library source</a>
+      <nav style={{ marginLeft: 'auto', display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: 14 }}><a href="https://extractpdf4j.github.io/ExtractPDF4J/" target="_blank" rel="noreferrer">Documentation</a><a href="https://github.com/ExtractPDF4J/ExtractPDF4J" target="_blank" rel="noreferrer">Java library</a><a href="https://github.com/ExtractPDF4J/ExtractPDF4J-WebReact" target="_blank" rel="noreferrer">Web app source</a></nav>
     </header>
     {new URLSearchParams(window.location.search).has('record') && <ScreenRecorder />}
     <main className="demo-main">

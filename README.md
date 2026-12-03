@@ -2,6 +2,14 @@
 
 React landing page and a working PDF table extraction demo, backed by the real ExtractPDF4J Java CLI. The existing landing page remains at `/`; the demo opens at `/#demo` or using **Try the demo**.
 
+## Connected projects
+
+- [ExtractPDF4J Java library](https://github.com/ExtractPDF4J/ExtractPDF4J)
+- [Official documentation](https://extractpdf4j.github.io/ExtractPDF4J/)
+- [Web app repository](https://github.com/ExtractPDF4J/ExtractPDF4J-WebReact)
+
+The site uses the library documentation’s official logo and favicon, copied unchanged from `ExtractPDF4J/docs/images`.
+
 ## Run the whole project
 
 Prerequisites: Node.js 18+ with npm, Python 3.10+, Java 17+, and Tesseract with English language data for OCR. A JDK is required for running the Java source project in IntelliJ; the browser backend can use a JRE.
