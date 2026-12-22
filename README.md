@@ -27,7 +27,8 @@ The current demo uses the Oracle-hosted API. Its runtime configuration in `publi
   "availableModes": [
     "STREAM",
     "LATTICE",
-    "OCRSTREAM"
+    "OCRSTREAM",
+    "HYBRID"
   ],
   "maxUploadMiB": 5,
   "maxPages": 2
@@ -36,7 +37,7 @@ The current demo uses the Oracle-hosted API. Its runtime configuration in `publi
 
 Use the real HTTPS origin with no `/api/v1` suffix. The app reads this file at runtime with caching disabled. `VITE_API_BASE_URL` can override it at build time. An empty value uses the same-origin local dev proxy; on GitHub Pages it clearly reports that the service is not configured and does not attempt fake extraction.
 
-`availableModes`, `maxUploadMiB` and `maxPages` describe this deployment in the UI; they do not enforce server limits. The server independently enforces one extraction at a time, a 5 MiB upload limit and two pages. STREAM, LATTICE and OCRSTREAM were verified on the VM. The scanned OCR sample returned one table with 18 rows through the HTTPS API. At the current 150 DPI setting, 17 rows matched the CSV baseline exactly; one description read “Schosl activity fee” instead of “School activity fee”. OCR output requires review. HYBRID remains disabled until separately tested. The sslip.io hostname depends on the VM keeping its public IP.
+`availableModes`, `maxUploadMiB` and `maxPages` describe this deployment in the UI; they do not enforce server limits. The server independently enforces one extraction at a time, a 5 MiB upload limit and two pages. STREAM, LATTICE and OCRSTREAM were verified on the VM. The scanned OCR sample returned one table with 18 rows through the HTTPS API. At the current 150 DPI setting, 17 rows matched the CSV baseline exactly; one description read “Schosl activity fee” instead of “School activity fee”. OCR output requires review. HYBRID compares multiple parsing strategies and may take longer. This draft enables its selector, but live HYBRID validation is pending because the public API was unreachable during testing; do not publish until the VM smoke tests pass. The sslip.io hostname depends on the VM keeping its public IP.
 
 On the API configure `ALLOWED_ORIGINS=https://extractpdf4j.github.io`. For localhost development the API defaults also allow `http://localhost:5173` and `http://127.0.0.1:5173`.
 
