@@ -15,6 +15,7 @@ import {
   X,
   ChevronRight,
   Download,
+  Play,
 } from "lucide-react";
 import Brand from "../Brand.jsx";
 import data from "./preview-data.json";
@@ -256,8 +257,10 @@ export default function ExtractPDF4JLanding() {
                 <a className="hp-button hp-primary" href={DOCS + "quickstart/"}>
                   Start building
                 </a>
-                <a className="hp-button" href="#demo">
+                <a className="hp-button hp-demo-cta" href="#demo">
+                  <Play size={17} fill="currentColor" aria-hidden="true" />
                   Explore the demo
+                  <ChevronRight size={18} aria-hidden="true" />
                 </a>
               </div>
               <div className="hp-hero-facts">

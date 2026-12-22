@@ -98,6 +98,24 @@
 .hp-button.hp-primary:hover {
   background: #244bd0;
 }
+.hp-button.hp-demo-cta {
+  min-width: 250px;
+  padding-inline: 30px;
+  gap: 12px;
+  border-color: #087f5b;
+  background: linear-gradient(135deg, #087f5b, #06664a);
+  color: #fff;
+  box-shadow: 0 5px 14px #087f5b24;
+}
+.hp-button.hp-demo-cta:hover {
+  background: linear-gradient(135deg, #066b4d, #05533c);
+  box-shadow: 0 8px 20px #087f5b35;
+  transform: translateY(-2px);
+}
+.hp-button.hp-demo-cta:focus-visible {
+  outline: 3px solid #087f5b;
+  outline-offset: 4px;
+}
 .hp-github {
   padding: 10px 16px;
 }
@@ -155,6 +173,7 @@
 }
 .hp-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin: 31px 0 24px;
 }
@@ -1050,6 +1069,10 @@
   .hp-actions .hp-button {
     padding: 12px 16px;
     font-size: 12px;
+  }
+  .hp-actions .hp-demo-cta {
+    min-width: min(250px, 100%);
+    padding-inline: 22px;
   }
   .hp-hero-facts {
     font-size: 10px;
