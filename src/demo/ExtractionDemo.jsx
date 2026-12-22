@@ -341,6 +341,10 @@ export default function ExtractionDemo() {
             </button>
           )}
         </aside>
+        <p className="demo-note">
+          This public demo processes one document at a time. If the service is busy,
+          please retry shortly.
+        </p>
         {availableModes.length < allModes.length && (
           <p className="demo-note">
             Live demo: {availableModes.join(", ")}. Other modes are not enabled on this demo.
