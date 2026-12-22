@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { after, afterEach, test } from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import React from "react";
+import TestRenderer from "react-test-renderer";
+
+const { act, create } = TestRenderer;
+const testDir = dirname(fileURLToPath(import.meta.url));
+const temp = await mkdtemp(join(testDir, ".render-"));
+const output = join(temp, "demo.mjs");
+await build({
+  entryPoints: [join(testDir, "../src/demo/ExtractionDemo.jsx")],
+  outfile: output,
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  jsx: "automatic",
+  external: ["react", "react/jsx-runtime"],
+  loader: { ".css": "empty" },
+  define: {
+    "import.meta.env.VITE_API_BASE_URL": '""',
+    "import.meta.env.BASE_URL": '"/"',
+  },
+});
+const { default: Demo } = await import(pathToFileURL(output));
+after(() => rm(temp, { recursive: true, force: true }));
+
+const originalFetch = globalThis.fetch;
+const originalWindow = globalThis.window;
+let renderer;
+afterEach(async () => {
+  if (renderer) await act(async () => renderer.unmount());
+  renderer = undefined;
+  globalThis.fetch = originalFetch;
+  globalThis.window = originalWindow;
+});
+
+const config = {
+  apiBaseUrl: "https://api.example.test",
+  availableModes: ["STREAM", "LATTICE", "OCRSTREAM"],
+  maxUploadMiB: 5,
+  maxPages: 2,
+};
+const extraction = {
+  tables: [{ filename: "table.csv", columns: ["Item"], rows: [["Test"]], csv: "Item\nTest" }],
+  seconds: 1,
+};
+const json = (data) => new Response(JSON.stringify(data), {
+  headers: { "Content-Type": "application/json" },
+});
+async function mount(fetcher) {
+  globalThis.fetch = fetcher;
+  globalThis.window = { location: { hostname: "extractpdf4j.github.io", search: "" } };
+  await act(async () => {
+    renderer = create(React.createElement(Demo), {
+      createNodeMock: () => ({ value: "" }),
+    });
+  });
+}
+const extractButton = () => renderer.root.findAllByType("button")
+  .find((button) => button.props.className === "demo-primary");
+
+test("opening, selecting a sample/mode and choosing a file never call the API", async () => {
+  const calls = [];
+  await mount(async (url) => {
+    calls.push(url);
+    assert.equal(url, "/demo-config.json");
+    return json(config);
+  });
+  assert.equal(extractButton().props.disabled, false);
+  assert.match(JSON.stringify(renderer.toJSON()), /Ready when you are/);
+  await act(async () => renderer.root.findAllByType("button")
+    .find((button) => button.props.className?.includes("demo-sample") &&
+      button.findAllByType("strong")[0]?.children[0] === "Multiline invoice")
+    .props.onClick());
+  await act(async () => renderer.root.findByType("select")
+    .props.onChange({ target: { value: "OCRSTREAM" } }));
+  assert.deepEqual(renderer.root.findByType("select").findAllByType("option")
+    .map((option) => option.children[0]), config.availableModes);
+  const file = new File(["%PDF-test"], "test.pdf", { type: "application/pdf" });
+  await act(async () => renderer.root.findByType("input")
+    .props.onChange({ target: { files: [file], value: "test.pdf" } }));
+  assert.deepEqual(calls, ["/demo-config.json"]);
+});
+
+test("one explicit click sends the chosen mode once, with no health probe", async () => {
+  const calls = [];
+  let finish;
+  await mount(async (url, options) => {
+    calls.push({ url, options });
+    if (url === "/demo-config.json") return json(config);
+    return new Promise((resolve) => { finish = resolve; });
+  });
+  await act(async () => renderer.root.findByType("select")
+    .props.onChange({ target: { value: "LATTICE" } }));
+  const click = extractButton().props.onClick;
+  let pending;
+  act(() => { pending = click(); click(); });
+  assert.equal(extractButton().props.disabled, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "https://api.example.test/api/v1/extract");
+  assert.equal(calls[1].options.method, "POST");
+  assert.deepEqual(JSON.parse(calls[1].options.body), { sample: "statement", mode: "LATTICE" });
+  await act(async () => { finish(json(extraction)); await pending; });
+  assert.equal(extractButton().props.disabled, false);
+  assert.match(JSON.stringify(renderer.toJSON()), /Fresh extraction complete/);
+});
+
+test("a PDF is uploaded only after Extract tables is clicked", async () => {
+  const calls = [];
+  await mount(async (url, options) => {
+    calls.push({ url, options });
+    return json(url === "/demo-config.json" ? config : extraction);
+  });
+  const file = new File(["%PDF-test"], "test.pdf", { type: "application/pdf" });
+  await act(async () => renderer.root.findByType("input")
+    .props.onChange({ target: { files: [file], value: "test.pdf" } }));
+  assert.equal(calls.length, 1);
+  await act(async () => extractButton().props.onClick());
+  assert.equal(calls[1].url, "https://api.example.test/api/v1/extract/upload");
+  assert.equal(calls[1].options.body.get("file").name, "test.pdf");
+  assert.equal(calls[1].options.body.get("mode"), "STREAM");
+});
+
+test("busy responses allow a manual retry without background API calls", async () => {
+  let apiCalls = 0;
+  await mount(async (url) => {
+    if (url === "/demo-config.json") return json(config);
+    apiCalls++;
+    return apiCalls === 1 ? new Response("Busy", { status: 429 }) : json(extraction);
+  });
+  await act(async () => extractButton().props.onClick());
+  assert.match(JSON.stringify(renderer.toJSON()), /Service busy/);
+  assert.equal(extractButton().props.disabled, false);
+  assert.equal(apiCalls, 1);
+  await act(async () => extractButton().props.onClick());
+  assert.equal(apiCalls, 2);
+});
+
+test("reloading failed settings contacts only the static configuration file", async () => {
+  const calls = [];
+  await mount(async (url) => {
+    calls.push(url);
+    return calls.length === 1 ? new Response("Unavailable", { status: 503 }) : json(config);
+  });
+  assert.equal(extractButton().props.disabled, true);
+  await act(async () => renderer.root.findAllByType("button")
+    .find((button) => button.children[0] === "Reload settings").props.onClick());
+  assert.deepEqual(calls, ["/demo-config.json", "/demo-config.json"]);
+  assert.equal(extractButton().props.disabled, false);
+});
