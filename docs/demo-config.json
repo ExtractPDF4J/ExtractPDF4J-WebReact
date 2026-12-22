@@ -1,1 +1,9 @@
-{"apiBaseUrl":""}
+{
+  "apiBaseUrl": "https://161-33-83-98.sslip.io",
+  "availableModes": [
+    "STREAM",
+    "LATTICE"
+  ],
+  "maxUploadMiB": 5,
+  "maxPages": 2
+}

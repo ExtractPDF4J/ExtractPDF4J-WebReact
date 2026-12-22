@@ -19,13 +19,23 @@ Open http://localhost:5173/#demo. Vite proxies `/api` to the API on localhost:80
 
 ## Connect a hosted API
 
-Deploy `ExtractPDF4J-Web` first. Set `public/demo-config.json`:
+The current demo uses the Oracle-hosted API. Its runtime configuration in `public/demo-config.json` is:
 
 ```json
-{"apiBaseUrl":"https://YOUR-DEPLOYED-API-HOST"}
+{
+  "apiBaseUrl": "https://161-33-83-98.sslip.io",
+  "availableModes": [
+    "STREAM",
+    "LATTICE"
+  ],
+  "maxUploadMiB": 5,
+  "maxPages": 2
+}
 ```
 
 Use the real HTTPS origin with no `/api/v1` suffix. The app reads this file at runtime with caching disabled. `VITE_API_BASE_URL` can override it at build time. An empty value uses the same-origin local dev proxy; on GitHub Pages it clearly reports that the service is not configured and does not attempt fake extraction.
+
+`availableModes`, `maxUploadMiB` and `maxPages` describe this deployment in the UI; they do not enforce server limits. The server independently enforces one extraction at a time, a 5 MiB upload limit and two pages. STREAM and LATTICE were verified on the VM; OCRSTREAM/HYBRID remain unavailable until OCR dependencies are configured and tested. The sslip.io hostname depends on the VM keeping its public IP.
 
 On the API configure `ALLOWED_ORIGINS=https://extractpdf4j.github.io`. For localhost development the API defaults also allow `http://localhost:5173` and `http://127.0.0.1:5173`.
 

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import Brand from "../Brand.jsx";
 import ScreenRecorder from "./ScreenRecorder.jsx";
 import "./demo.css";
+import { extractionJSON } from "./api.js";
 
 const configuredBase = (import.meta.env.VITE_API_BASE_URL || "").replace(
   /\/$/,
   "",
 );
 const sampleURL = (file) => `${import.meta.env.BASE_URL}samples/${file}`;
+const allModes = ["STREAM", "LATTICE", "OCRSTREAM", "HYBRID"];
 const readyMessage = "Choose an example, then extract its tables.";
 const examples = [
   {
@@ -52,10 +54,13 @@ export default function ExtractionDemo() {
   );
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [uploadsEnabled, setUploadsEnabled] = useState(false);
-  const [selected, setSelected] = useState(examples[0]);
+  const [availableModes, setAvailableModes] = useState(allModes);
+  const [maxUploadMiB, setMaxUploadMiB] = useState(20);
+  const [maxPages, setMaxPages] = useState(null);
+  const [selected, setSelected] = useState(examples[2]);
   const [upload, setUpload] = useState(null);
-  const [preview, setPreview] = useState(sampleURL("scanned.pdf"));
-  const [mode, setMode] = useState("OCRSTREAM");
+  const [preview, setPreview] = useState(sampleURL("statement.pdf"));
+  const [mode, setMode] = useState("STREAM");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(readyMessage);
   const [error, setError] = useState("");
@@ -81,16 +86,16 @@ export default function ExtractionDemo() {
       setConnectionMessage("Connecting to the extraction service…");
       try {
         let base = configuredBase;
+        let config = {};
         if (!base) {
           const response = await fetch(
             `${import.meta.env.BASE_URL}demo-config.json`,
             { signal: controller.signal, cache: "no-store" },
           );
-          if (response.ok)
-            base = String((await response.json()).apiBaseUrl || "").replace(
-              /\/$/,
-              "",
-            );
+          if (response.ok) {
+            config = await response.json();
+            base = String(config.apiBaseUrl || "").replace(/\/$/, "");
+          }
         }
         if (!base && window.location.hostname.endsWith(".github.io"))
           throw new Error(
@@ -116,6 +121,21 @@ export default function ExtractionDemo() {
         if (health.status !== "ok")
           throw new Error("The extraction service is not ready yet.");
         if (active) {
+          const configuredModes = Array.isArray(config.availableModes)
+            ? allModes.filter((value) => config.availableModes.includes(value))
+            : allModes;
+          if (configuredModes.length === 0)
+            throw new Error("No extraction modes are enabled on this demo.");
+          setAvailableModes(configuredModes);
+          setMode((value) => configuredModes.includes(value) ? value : configuredModes[0]);
+          if (selected && !configuredModes.includes(selected.mode)) {
+            const fallback = examples.find((example) => configuredModes.includes(example.mode));
+            setSelected(fallback || null);
+            if (fallback) setPreview(sampleURL(fallback.file));
+          }
+          setMaxUploadMiB(Number.isFinite(config.maxUploadMiB) && config.maxUploadMiB > 0
+            ? Math.min(20, config.maxUploadMiB) : 20);
+          setMaxPages(Number.isInteger(config.maxPages) && config.maxPages > 0 ? config.maxPages : null);
           setApiBase(base);
           setConnection("ready");
           setUploadsEnabled(health.uploadsEnabled === true);
@@ -167,8 +187,8 @@ export default function ExtractionDemo() {
   function chooseUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
-    if (file.size > 20 * 1024 * 1024) {
-      setError("Choose a PDF smaller than 20 MiB.");
+    if (file.size > maxUploadMiB * 1024 * 1024) {
+      setError(`Choose a PDF no larger than ${maxUploadMiB} MiB.`);
       event.target.value = "";
       return;
     }
@@ -193,28 +213,15 @@ export default function ExtractionDemo() {
         body.append("file", upload);
         body.append("mode", mode);
       } else body = JSON.stringify({ sample: selected.id, mode });
-      const timeout = setTimeout(() => request.current?.abort(), 190000);
-      let response;
-      try {
-        response = await fetch(
-          `${apiBase}/api/v1/extract${upload ? "/upload" : ""}`,
-          {
-            method: "POST",
-            signal: request.current.signal,
-            headers: upload
-              ? undefined
-              : { "Content-Type": "application/json" },
-            body,
-          },
-        );
-      } finally {
-        clearTimeout(timeout);
-      }
-      if (!response.headers.get("content-type")?.includes("application/json"))
-        throw new Error(
-          "The extraction service returned an unexpected response. Please retry.",
-        );
-      const data = await response.json();
+      const { response, data } = await extractionJSON(
+        `${apiBase}/api/v1/extract${upload ? "/upload" : ""}`,
+        {
+          method: "POST",
+          headers: upload ? undefined : { "Content-Type": "application/json" },
+          body,
+        },
+        request.current,
+      );
       if (!response.ok) throw new Error(data.error || "Extraction failed.");
       setResult(data);
       setStatus(
@@ -301,7 +308,7 @@ export default function ExtractionDemo() {
           {examples.map((example) => (
             <button
               key={example.id}
-              disabled={busy}
+              disabled={busy || !availableModes.includes(example.mode)}
               onClick={() => choose(example)}
               className={
                 "demo-sample" + (selected?.id === example.id ? " active" : "")
@@ -309,7 +316,7 @@ export default function ExtractionDemo() {
             >
               <span className="demo-pill">{example.mode}</span>
               <strong>{example.name}</strong>
-              <span>{example.detail}</span>
+              <span>{availableModes.includes(example.mode) ? example.detail : "Not available on this demo yet"}</span>
             </button>
           ))}
         </div>
@@ -334,6 +341,11 @@ export default function ExtractionDemo() {
             </button>
           )}
         </aside>
+        {availableModes.length < allModes.length && (
+          <p className="demo-note">
+            Live demo: {availableModes.join(" and ")}. OCR extraction is not enabled yet.
+          </p>
+        )}
         <section className="demo-workspace">
           <div className="demo-panel">
             <div className="demo-panel-head">
@@ -348,7 +360,7 @@ export default function ExtractionDemo() {
             />
             <div className="demo-upload">
               <label htmlFor="pdf-upload">
-                Or choose your own PDF (up to 20 MiB)
+                Or choose your own PDF (up to {maxUploadMiB} MiB{maxPages ? `, ${maxPages} pages` : ""})
               </label>
               <input
                 id="pdf-upload"
@@ -378,7 +390,7 @@ export default function ExtractionDemo() {
                     reset();
                   }}
                 >
-                  {["STREAM", "LATTICE", "OCRSTREAM", "HYBRID"].map((value) => (
+                  {availableModes.map((value) => (
                     <option key={value}>{value}</option>
                   ))}
                 </select>
