@@ -48,13 +48,22 @@ Commit generated `docs/` output together with source/config changes. GitHub Page
 
 ## Demo behavior
 
-The demo checks `/api/v1/health` before enabling extraction, shows connection progress/errors and allows retry. Samples call `POST /api/v1/extract`; uploads use multipart `POST /api/v1/extract/upload`. Results display the actual server response and downloads use the returned original CSV. The host can disable uploads independently of samples. Requests have a 190-second client timeout; the server uses 180 seconds by default. API availability is not proof of extraction success: test all three sample modes after deployment.
+Opening the demo loads only GitHub Pages assets and `demo-config.json`; it does not call the Oracle API or check `/api/v1/health`. Selecting a sample/mode or choosing a PDF is local. Only an explicit **Extract tables** click contacts the API, with a single extraction POST and no preceding health probe. Double clicks are ignored while a request is active; failed requests require a manual retry. Samples call `POST /api/v1/extract`; uploads use multipart `POST /api/v1/extract/upload`. Results display the actual server response and downloads use the returned original CSV. Set `uploadsEnabled: false` in the static demo configuration to disable the upload picker. The API independently enforces its own upload policy and returns errors only after an explicit request. Requests have a 190-second client timeout; the server uses 180 seconds by default. API availability is not proof of extraction success: test all three sample modes after deployment.
 
-The homepage's small sample preview is explicitly labeled verified output and does not run extraction. The demo does run fresh extraction when connected to the API. No results are fabricated when the service is offline.
+The homepage's small sample preview is explicitly labeled verified output and does not run extraction. The demo runs fresh extraction only after the user clicks **Extract tables**. No results are fabricated when the service is offline.
 
 PDFs uploaded in the demo are sent to your API host. Use synthetic or non-sensitive documents. Temporary server files are deleted after processing; see the API README for resource limits.
 
 Legacy Python backend, launcher and IntelliJ example files remain for historical local demonstrations; the React demo now targets the Spring Boot API and those launchers are not the supported way to run this version.
+
+## Frontend checks
+
+```sh
+npm test
+npm run build
+```
+
+Component tests verify no API traffic on mount, sample/mode changes, file selection or settings reload. They also cover explicit sample/upload requests, duplicate-click prevention and manual retry after HTTP 429. Requests are mocked; these tests send no traffic to Oracle.
 
 ## Screen recording
 

@@ -10,7 +10,7 @@ const configuredBase = (import.meta.env.VITE_API_BASE_URL || "").replace(
 );
 const sampleURL = (file) => `${import.meta.env.BASE_URL}samples/${file}`;
 const allModes = ["STREAM", "LATTICE", "OCRSTREAM", "HYBRID"];
-const readyMessage = "Choose an example, then extract its tables.";
+const readyMessage = "Choose a document and extraction mode, then click Extract tables.";
 const examples = [
   {
     id: "scanned",
@@ -48,11 +48,11 @@ function downloadCSV(table) {
 
 export default function ExtractionDemo() {
   const [apiBase, setApiBase] = useState(configuredBase);
-  const [connection, setConnection] = useState("checking");
-  const [connectionMessage, setConnectionMessage] = useState(
-    "Connecting to the extraction service…",
+  const [settings, setSettings] = useState("checking");
+  const [settingsMessage, setSettingsMessage] = useState(
+    "Loading demo settings…",
   );
-  const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const [settingsAttempt, setSettingsAttempt] = useState(0);
   const [uploadsEnabled, setUploadsEnabled] = useState(false);
   const [availableModes, setAvailableModes] = useState(allModes);
   const [maxUploadMiB, setMaxUploadMiB] = useState(20);
@@ -81,22 +81,20 @@ export default function ExtractionDemo() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60000);
     let active = true;
-    async function connect() {
-      setConnection("checking");
-      setConnectionMessage("Connecting to the extraction service…");
+    async function loadSettings() {
+      setSettings("checking");
+      setSettingsMessage("Loading demo settings…");
       try {
         let base = configuredBase;
         let config = {};
-        if (!base) {
-          const response = await fetch(
-            `${import.meta.env.BASE_URL}demo-config.json`,
-            { signal: controller.signal, cache: "no-store" },
-          );
-          if (response.ok) {
-            config = await response.json();
-            base = String(config.apiBaseUrl || "").replace(/\/$/, "");
-          }
-        }
+        const response = await fetch(
+          `${import.meta.env.BASE_URL}demo-config.json`,
+          { signal: controller.signal, cache: "no-store" },
+        );
+        if (!response.ok)
+          throw new Error("Demo settings could not be loaded. Please reload the settings.");
+        config = await response.json();
+        base = configuredBase || String(config.apiBaseUrl || "").replace(/\/$/, "");
         if (!base && window.location.hostname.endsWith(".github.io"))
           throw new Error(
             "The live extraction service has not been deployed yet. PDF previews are available.",
@@ -107,19 +105,6 @@ export default function ExtractionDemo() {
           !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base)
         )
           throw new Error("The extraction service address must use HTTPS.");
-        const response = await fetch(`${base}/api/v1/health`, {
-          signal: controller.signal,
-        });
-        if (
-          !response.ok ||
-          !response.headers.get("content-type")?.includes("application/json")
-        )
-          throw new Error(
-            "The extraction service is unavailable. Please retry shortly.",
-          );
-        const health = await response.json();
-        if (health.status !== "ok")
-          throw new Error("The extraction service is not ready yet.");
         if (active) {
           const configuredModes = Array.isArray(config.availableModes)
             ? allModes.filter((value) => config.availableModes.includes(value))
@@ -137,20 +122,20 @@ export default function ExtractionDemo() {
             ? Math.min(20, config.maxUploadMiB) : 20);
           setMaxPages(Number.isInteger(config.maxPages) && config.maxPages > 0 ? config.maxPages : null);
           setApiBase(base);
-          setConnection("ready");
-          setUploadsEnabled(health.uploadsEnabled === true);
-          setConnectionMessage(
-            `Connected to ExtractPDF4J ${health.libraryVersion}`,
+          setSettings("ready");
+          setUploadsEnabled(config.uploadsEnabled !== false);
+          setSettingsMessage(
+            "Your document is sent for processing only when you click Extract tables.",
           );
         }
       } catch (err) {
         if (active) {
-          setConnection("offline");
-          setConnectionMessage(
+          setSettings("offline");
+          setSettingsMessage(
             err.name === "AbortError"
-              ? "The extraction service is taking too long to start. Please retry."
+              ? "Demo settings took too long to load. Please reload the settings."
               : err.message === "Failed to fetch"
-                ? "Cannot reach the extraction service. Please retry shortly."
+                ? "Demo settings could not be loaded. Please reload the settings."
                 : err.message,
           );
         }
@@ -158,13 +143,13 @@ export default function ExtractionDemo() {
         clearTimeout(timeout);
       }
     }
-    connect();
+    loadSettings();
     return () => {
       active = false;
       controller.abort();
       clearTimeout(timeout);
     };
-  }, [connectionAttempt]);
+  }, [settingsAttempt]);
 
   function reset() {
     setResult(null);
@@ -200,7 +185,7 @@ export default function ExtractionDemo() {
     reset();
   }
   async function extract() {
-    if (busy || connection !== "ready") return;
+    if (busy || request.current || settings !== "ready") return;
     setBusy(true);
     setError("");
     setResult(null);
@@ -236,6 +221,7 @@ export default function ExtractionDemo() {
             : err.message,
       );
     } finally {
+      request.current = null;
       setBusy(false);
     }
   }
@@ -321,23 +307,23 @@ export default function ExtractionDemo() {
           ))}
         </div>
         <aside
-          className={"demo-connection " + connection}
+          className={"demo-connection " + settings}
           role="status"
           aria-live="polite"
         >
           <div>
             <strong>
-              {connection === "ready"
-                ? "Live extraction is ready"
-                : connection === "checking"
-                  ? "Connecting to live extraction"
-                  : "Live extraction is unavailable"}
+              {settings === "ready"
+                ? "Ready when you are"
+                : settings === "checking"
+                  ? "Loading demo settings"
+                  : "Demo settings are unavailable"}
             </strong>
-            <p>{connectionMessage}</p>
+            <p>{settingsMessage}</p>
           </div>
-          {connection === "offline" && (
-            <button onClick={() => setConnectionAttempt((value) => value + 1)}>
-              Retry connection
+          {settings === "offline" && (
+            <button onClick={() => setSettingsAttempt((value) => value + 1)}>
+              Reload settings
             </button>
           )}
         </aside>
@@ -376,7 +362,7 @@ export default function ExtractionDemo() {
                 ref={input}
                 type="file"
                 accept="application/pdf"
-                disabled={busy || connection !== "ready" || !uploadsEnabled}
+                disabled={busy || settings !== "ready" || !uploadsEnabled}
                 onChange={chooseUpload}
               />
               {upload && <p>{upload.name}</p>}
@@ -393,7 +379,7 @@ export default function ExtractionDemo() {
                 <select
                   id="extract-mode"
                   value={mode}
-                  disabled={busy}
+                  disabled={busy || settings !== "ready"}
                   onChange={(event) => {
                     setMode(event.target.value);
                     reset();
@@ -406,13 +392,13 @@ export default function ExtractionDemo() {
               </label>
               <button
                 className="demo-primary"
-                disabled={busy || connection !== "ready"}
+                disabled={busy || settings !== "ready"}
                 onClick={extract}
               >
                 {busy
                   ? "Extracting…"
-                  : connection === "checking"
-                    ? "Connecting…"
+                  : settings === "checking"
+                    ? "Loading settings…"
                     : "Extract tables"}
               </button>
             </div>
@@ -429,9 +415,9 @@ export default function ExtractionDemo() {
               <div className="demo-empty">
                 <h3>See what comes out.</h3>
                 <p>
-                  {connection === "ready"
+                  {settings === "ready"
                     ? "Choose Extract tables to run a fresh extraction."
-                    : "PDF previews are available. Live extraction requires a connection to the service."}
+                    : "PDF previews are available while demo settings load."}
                 </p>
                 <p>
                   STREAM reads text. LATTICE follows borders.
