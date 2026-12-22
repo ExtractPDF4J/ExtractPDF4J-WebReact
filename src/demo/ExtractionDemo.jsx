@@ -346,9 +346,14 @@ export default function ExtractionDemo() {
             Live demo: {availableModes.join(", ")}. Other modes are not enabled on this demo.
           </p>
         )}
-        {mode === "OCRSTREAM" && (
+        {["OCRSTREAM", "HYBRID"].includes(mode) && (
           <p className="demo-note">
             OCR can misread text. Review extracted values against the source PDF.
+          </p>
+        )}
+        {mode === "HYBRID" && (
+          <p className="demo-note">
+            HYBRID compares text, table-border and OCR extraction. It may take longer than a single mode.
           </p>
         )}
         <section className="demo-workspace">
