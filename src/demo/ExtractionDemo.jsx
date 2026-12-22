@@ -343,7 +343,12 @@ export default function ExtractionDemo() {
         </aside>
         {availableModes.length < allModes.length && (
           <p className="demo-note">
-            Live demo: {availableModes.join(" and ")}. OCR extraction is not enabled yet.
+            Live demo: {availableModes.join(", ")}. Other modes are not enabled on this demo.
+          </p>
+        )}
+        {mode === "OCRSTREAM" && (
+          <p className="demo-note">
+            OCR can misread text. Review extracted values against the source PDF.
           </p>
         )}
         <section className="demo-workspace">

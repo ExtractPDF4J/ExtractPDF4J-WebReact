@@ -2,7 +2,8 @@
   "apiBaseUrl": "https://161-33-83-98.sslip.io",
   "availableModes": [
     "STREAM",
-    "LATTICE"
+    "LATTICE",
+    "OCRSTREAM"
   ],
   "maxUploadMiB": 5,
   "maxPages": 2
