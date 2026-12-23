@@ -186,3 +186,45 @@ test("results report the API library version rather than the website release", a
   await act(async () => extractButton().props.onClick());
   assert.match(JSON.stringify(renderer.toJSON()), /ExtractPDF4J 2\.3\.1/);
 });
+
+test("uploaded PDFs survive every mode card and dropdown change until samples are explicitly selected", async () => {
+  const calls = [];
+  const modes = ["STREAM", "LATTICE", "OCRSTREAM", "HYBRID"];
+  await mount(async (url, options) => {
+    calls.push({ url, options });
+    return json(options?.method === "POST" ? extraction : { ...config, availableModes: modes });
+  });
+  const file = new File(["%PDF-uploaded-content"], "my-statement.pdf", { type: "application/pdf" });
+  await act(async () => renderer.root.findByType("input").props.onChange({
+    target: { files: [file], value: file.name },
+  }));
+  const preview = renderer.root.findByType("iframe").props.src;
+  for (const mode of modes) {
+    const before = calls.length;
+    const card = renderer.root.findAllByType("button").find((button) =>
+      button.props.className?.includes("demo-sample") &&
+      button.findAllByType("span")[0]?.children[0] === mode);
+    await act(async () => card.props.onClick());
+    assert.equal(renderer.root.findByType("select").props.value, mode);
+    assert.equal(renderer.root.findByType("iframe").props.src, preview);
+    assert.match(JSON.stringify(renderer.toJSON()), /my-statement\.pdf/);
+    assert.equal(calls.length, before);
+    await act(async () => renderer.root.findByType("select").props.onChange({ target: { value: mode } }));
+    assert.equal(renderer.root.findByType("iframe").props.src, preview);
+    assert.equal(calls.length, before);
+    await act(async () => extractButton().props.onClick());
+    const request = calls.at(-1);
+    assert.equal(request.url, config.apiBaseUrl + "/api/v1/extract/upload");
+    assert.equal(request.options.body.get("mode"), mode);
+    assert.equal(request.options.body.get("file").name, file.name);
+    assert.equal(await request.options.body.get("file").text(), await file.text());
+  }
+  const before = calls.length;
+  await act(async () => renderer.root.findAllByType("button")
+    .find((button) => button.children[0] === "Use sample PDFs").props.onClick());
+  assert.equal(calls.length, before);
+  assert.notEqual(renderer.root.findByType("iframe").props.src, preview);
+  assert.doesNotMatch(JSON.stringify(renderer.toJSON()), /my-statement\.pdf/);
+  await act(async () => extractButton().props.onClick());
+  assert.deepEqual(JSON.parse(calls.at(-1).options.body), { sample: "invoice", mode: "HYBRID" });
+});
