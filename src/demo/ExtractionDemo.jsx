@@ -17,21 +17,21 @@ const examples = [
     name: "Scanned statement",
     file: "scanned.pdf",
     mode: "OCRSTREAM",
-    detail: "18 transactions in an image-only PDF",
+    detail: "Read transaction tables from a scanned statement.",
   },
   {
     id: "invoice",
     name: "Multiline invoice",
     file: "invoice.pdf",
     mode: "LATTICE",
-    detail: "22 items across two ruled pages",
+    detail: "Extract invoice items using table borders.",
   },
   {
     id: "statement",
     name: "Two-page statement",
     file: "statement.pdf",
     mode: "STREAM",
-    detail: "Seven fields and long descriptions",
+    detail: "Extract transactions from a text-based statement.",
   },
 ];
 
