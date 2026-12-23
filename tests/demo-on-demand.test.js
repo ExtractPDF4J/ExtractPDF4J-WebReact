@@ -173,3 +173,16 @@ test("Hybrid card selects the invoice without an API call, then extracts only on
   assert.equal(calls.length, 2);
   assert.deepEqual(JSON.parse(calls[1].options.body), { sample: "invoice", mode: "HYBRID" });
 });
+
+
+test("results report the API library version rather than the website release", async () => {
+  const calls = [];
+  await mount(async (url, options) => {
+    calls.push(url);
+    return json(options?.method === "POST"
+      ? { ...extraction, libraryVersion: "2.3.1" } : config);
+  });
+  assert.deepEqual(calls, ["/demo-config.json"]);
+  await act(async () => extractButton().props.onClick());
+  assert.match(JSON.stringify(renderer.toJSON()), /ExtractPDF4J 2\.3\.1/);
+});
