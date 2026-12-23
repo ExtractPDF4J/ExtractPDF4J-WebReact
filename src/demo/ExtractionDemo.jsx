@@ -166,6 +166,15 @@ export default function ExtractionDemo() {
   }
   function choose(example) {
     if (busy) return;
+    if (upload) {
+      setMode(example.mode);
+      reset();
+      return;
+    }
+    chooseSample(example);
+  }
+  function chooseSample(example) {
+    if (busy) return;
     if (uploadURL.current) {
       URL.revokeObjectURL(uploadURL.current);
       uploadURL.current = null;
@@ -305,7 +314,7 @@ export default function ExtractionDemo() {
               disabled={busy || !availableModes.includes(example.mode)}
               onClick={() => choose(example)}
               className={
-                "demo-sample" + (selected?.id === example.id ? " active" : "")
+                "demo-sample" + ((upload ? mode === example.mode : selected?.id === example.id) ? " active" : "")
               }
             >
               <span className="demo-pill">{example.mode}</span>
@@ -378,7 +387,18 @@ export default function ExtractionDemo() {
                 disabled={busy || settings !== "ready" || !uploadsEnabled}
                 onChange={chooseUpload}
               />
-              {upload && <p>{upload.name}</p>}
+              {upload && (
+                <div>
+                  <p>{upload.name}</p>
+                  <p className="demo-note">Your PDF stays selected when you switch parsing modes.</p>
+                  <button
+                    disabled={busy}
+                    onClick={() => chooseSample(examples.find((example) => example.mode === mode) || examples[2])}
+                  >
+                    Use sample PDFs
+                  </button>
+                </div>
+              )}
             </div>
           </div>
           <div className="demo-panel">
