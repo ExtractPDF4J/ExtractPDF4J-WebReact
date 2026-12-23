@@ -218,7 +218,7 @@ export default function ExtractionDemo() {
       if (!response.ok) throw new Error(data.error || "Extraction failed.");
       setResult(data);
       setStatus(
-        `Fresh extraction complete · ${data.tables.length} table${data.tables.length === 1 ? "" : "s"} · ${data.seconds}s`,
+        `Fresh extraction complete · ${data.tables.length} table${data.tables.length === 1 ? "" : "s"} · ${data.seconds}s${data.libraryVersion ? ` · ExtractPDF4J ${data.libraryVersion}` : ""}`,
       );
     } catch (err) {
       setError(

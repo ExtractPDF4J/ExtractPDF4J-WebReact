@@ -54,10 +54,10 @@ const modes = {
   },
 };
 const examples = {
-  Maven: `<dependency>\n  <groupId>io.github.extractpdf4j</groupId>\n  <artifactId>extractpdf4j-core</artifactId>\n  <version>2.3.1</version>\n</dependency>`,
+  Maven: `<dependency>\n  <groupId>io.github.extractpdf4j</groupId>\n  <artifactId>extractpdf4j-core</artifactId>\n  <version>2.3.2</version>\n</dependency>`,
   Java: `import com.extractpdf4j.parsers.StreamParser;\nimport com.extractpdf4j.helpers.Table;\nimport java.util.List;\n\nvar parser = new StreamParser("statement.pdf");\nList<Table> tables = parser.pages("all").parse();\n\nfor (Table table : tables) {\n    System.out.println(table.toCSV(','));\n}`,
   CLI: [
-    "java -jar extractpdf4j-cli-2.3.1.jar \\",
+    "java -jar extractpdf4j-cli-2.3.2.jar \\",
     "  statement.pdf \\",
     "  --mode STREAM --pages all \\",
     "  --out transactions.csv",
@@ -403,7 +403,7 @@ export default function ExtractPDF4JLanding() {
                 <code>{examples[tab]}</code>
               </pre>
               <div className="hp-code-meta">
-                <span>ExtractPDF4J 2.3.1</span>
+                <span>ExtractPDF4J 2.3.2</span>
                 <span role="status">
                   {copied && copied !== "Copied" ? copied : "Java 17 or newer"}
                 </span>

@@ -75,3 +75,17 @@ Use `?record=1#demo` for browser screen-capture controls. Allow tab sharing, per
 The official logo/favicon are unchanged copies from the library docs. PDFs are synthetic; `expected/` contains verified CSV baselines. The parser's multiline invoice-description joining limitation is preserved.
 
 Licensed under [Apache 2.0](LICENSE).
+
+## Library 2.3.2 rollout
+
+The homepage installation examples target ExtractPDF4J 2.3.2. Merge this change
+only after that version is published to Maven Central. The separate Spring Boot
+API must also be upgraded and redeployed; a frontend deployment cannot change
+the server's library dependency. Each completed extraction now shows the API's
+reported `libraryVersion`, so an older server is not labelled as upgraded.
+No health probe or extraction is triggered when opening the demo or selecting a mode.
+
+The optional legacy Python CLI helper in `backend/setup_engine.py` remains pinned
+to its independently verified 2.3.1 JAR/checksum. It is not used by the hosted
+Spring Boot API demo. Update that pin only after downloading and independently
+verifying the new CLI artifact; do not reuse the previous release's checksum.
