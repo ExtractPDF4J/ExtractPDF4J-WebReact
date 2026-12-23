@@ -61,7 +61,7 @@
 }
 .demo-samples {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 24px;
 }
@@ -366,4 +366,8 @@
 .demo-connection.checking {
   background: #edf3fc;
   border-color: #b9cde9;
+}
+
+@media (min-width: 851px) and (max-width: 1100px) {
+  .demo-samples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

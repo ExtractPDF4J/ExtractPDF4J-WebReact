@@ -152,3 +152,24 @@ test("reloading failed settings contacts only the static configuration file", as
   assert.deepEqual(calls, ["/demo-config.json", "/demo-config.json"]);
   assert.equal(extractButton().props.disabled, false);
 });
+
+
+test("Hybrid card selects the invoice without an API call, then extracts only on click", async () => {
+  const calls = [];
+  await mount(async (url, options) => {
+    calls.push({ url, options });
+    return json(options?.method === "POST" ? extraction : {
+      ...config, availableModes: [...config.availableModes, "HYBRID"],
+    });
+  });
+  const card = renderer.root.findAllByType("button").find((button) =>
+    button.props.className?.includes("demo-sample") &&
+    button.findAllByType("strong")[0]?.children[0] === "Automatic mode selection");
+  assert.equal(card.props.disabled, false);
+  await act(async () => card.props.onClick());
+  assert.equal(renderer.root.findByType("select").props.value, "HYBRID");
+  assert.equal(calls.length, 1);
+  await act(async () => extractButton().props.onClick());
+  assert.equal(calls.length, 2);
+  assert.deepEqual(JSON.parse(calls[1].options.body), { sample: "invoice", mode: "HYBRID" });
+});
