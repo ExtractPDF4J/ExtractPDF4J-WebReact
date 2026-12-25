@@ -4,7 +4,8 @@
     "STREAM",
     "LATTICE",
     "OCRSTREAM",
-    "HYBRID"
+    "HYBRID",
+    "OCR"
   ],
   "maxUploadMiB": 5,
   "maxPages": 2

@@ -76,9 +76,9 @@ The official logo/favicon are unchanged copies from the library docs. PDFs are s
 
 Licensed under [Apache 2.0](LICENSE).
 
-## Library 2.3.2 rollout
+## Library 2.4.0 rollout
 
-The homepage installation examples target ExtractPDF4J 2.3.2. Merge this change
+The homepage installation examples target ExtractPDF4J 2.4.0. Merge this change
 only after that version is published to Maven Central. The separate Spring Boot
 API must also be upgraded and redeployed; a frontend deployment cannot change
 the server's library dependency. Each completed extraction now shows the API's
