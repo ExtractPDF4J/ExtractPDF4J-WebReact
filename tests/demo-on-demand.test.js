@@ -228,3 +228,34 @@ test("uploaded PDFs survive every mode card and dropdown change until samples ar
   await act(async () => extractButton().props.onClick());
   assert.deepEqual(JSON.parse(calls.at(-1).options.body), { sample: "invoice", mode: "HYBRID" });
 });
+
+
+test("unified OCR appears only when backend supports it; PNG upload explicitly runs OCR", async () => {
+  const calls = [];
+  await mount(async (url, options) => {
+    calls.push({url, options});
+    if (url === "/demo-config.json") return json({...config, availableModes: [...config.availableModes, "OCR"]});
+    if (url.endsWith("/modes")) return json(["STREAM", "LATTICE", "OCRSTREAM", "OCR"]);
+    return json({tables: [], seconds: 1.2, document: {documentType: "INVOICE", text: "Total $27.50",
+      pages: [{page: 1, fields: [{key: "total", value: "$27.50", requiresReview: true}]}]}});
+  });
+  assert.deepEqual(renderer.root.findByType("select").findAllByType("option").map(x => x.children[0]), ["STREAM","LATTICE","OCR"]);
+  const file = new File(["synthetic"], "receipt.png", {type: "image/png"});
+  await act(async () => renderer.root.findByType("input").props.onChange({target: {files:[file], value:file.name}}));
+  assert.equal(calls.length, 2);
+  assert.equal(renderer.root.findByType("select").props.value, "OCR");
+  assert.match(JSON.stringify(renderer.toJSON()), /Extract document/);
+  await act(async () => extractButton().props.onClick());
+  assert.equal(calls[2].options.body.get("mode"), "OCR");
+  assert.match(JSON.stringify(renderer.toJSON()), /Review required/);
+  assert.match(JSON.stringify(renderer.toJSON()), /Download document JSON/);
+  assert.match(JSON.stringify(renderer.toJSON()), /27.50/);
+});
+
+test("legacy backend never advertises unified OCR or image upload", async () => {
+  await mount(async url => json(url === "/demo-config.json"
+    ? {...config, availableModes: [...config.availableModes, "OCR"]}
+    : config.availableModes));
+  assert.deepEqual(renderer.root.findByType("select").findAllByType("option").map(x=>x.children[0]), config.availableModes);
+  assert.equal(renderer.root.findByType("input").props.accept, "application/pdf");
+});
