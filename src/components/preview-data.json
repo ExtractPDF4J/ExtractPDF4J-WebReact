@@ -47,7 +47,7 @@
       ]
     ]
   },
-  "OCRSTREAM": {
+  "OCR": {
     "fields": [
       "Date",
       "Description",

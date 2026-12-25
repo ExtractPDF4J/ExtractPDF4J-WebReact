@@ -43,21 +43,21 @@ const modes = {
     description:
       "Follow visible horizontal and vertical lines to identify cells and keep their values together.",
   },
-  OCRSTREAM: {
+  OCR: {
     title: "Scanned documents",
     icon: ScanLine,
     file: "scanned.pdf",
     pages: 1,
-    path: "ocr-stream",
+    path: "advanced-usage/unified-ocr/",
     description:
-      "Recognise text in page images with Tesseract, then organise the recognised words into columns.",
+      "Recognise text in scanned documents and photos, reconstruct layout and tables, and extract source-backed fields for review.",
   },
 };
 const examples = {
-  Maven: `<dependency>\n  <groupId>io.github.extractpdf4j</groupId>\n  <artifactId>extractpdf4j-core</artifactId>\n  <version>2.3.2</version>\n</dependency>`,
+  Maven: `<dependency>\n  <groupId>io.github.extractpdf4j</groupId>\n  <artifactId>extractpdf4j-core</artifactId>\n  <version>2.4.0</version>\n</dependency>`,
   Java: `import com.extractpdf4j.parsers.StreamParser;\nimport com.extractpdf4j.helpers.Table;\nimport java.util.List;\n\nvar parser = new StreamParser("statement.pdf");\nList<Table> tables = parser.pages("all").parse();\n\nfor (Table table : tables) {\n    System.out.println(table.toCSV(','));\n}`,
   CLI: [
-    "java -jar extractpdf4j-cli-2.3.2.jar \\",
+    "java -jar extractpdf4j-cli-2.4.0.jar \\",
     "  statement.pdf \\",
     "  --mode STREAM --pages all \\",
     "  --out transactions.csv",
@@ -109,7 +109,7 @@ function Preview() {
           <span />
           <Layers3 size={17} />
           <span />
-          <p>Structured table output</p>
+          <p>{mode === "OCR" ? "Illustrative table view of OCR" : "Structured table output"}</p>
         </div>
         <div className="hp-output">
           <div className="hp-output-head">
@@ -317,7 +317,7 @@ export default function ExtractPDF4JLanding() {
                     </div>
                     <h3>{value.title}</h3>
                     <p>{value.description}</p>
-                    <a href={DOCS + "how-it-works/" + value.path + "/"}>
+                    <a href={DOCS + (key === "OCR" ? value.path : "how-it-works/" + value.path + "/")}>
                       Explore the parser <ChevronRight size={15} />
                     </a>
                   </article>
@@ -403,7 +403,7 @@ export default function ExtractPDF4JLanding() {
                 <code>{examples[tab]}</code>
               </pre>
               <div className="hp-code-meta">
-                <span>ExtractPDF4J 2.3.2</span>
+                <span>ExtractPDF4J 2.4.0</span>
                 <span role="status">
                   {copied && copied !== "Copied" ? copied : "Java 17 or newer"}
                 </span>
@@ -433,7 +433,7 @@ export default function ExtractPDF4JLanding() {
                 <Code2 size={25} />
                 <h3>Run the right parser</h3>
                 <p>
-                  Select STREAM, LATTICE or OCRSTREAM to match the document
+                  Select STREAM, LATTICE or OCR to match the document
                   structure, or explore HYBRID.
                 </p>
               </article>
