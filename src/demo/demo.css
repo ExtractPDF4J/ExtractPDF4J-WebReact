@@ -371,3 +371,16 @@
 @media (min-width: 851px) and (max-width: 1100px) {
   .demo-samples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.demo-document { margin-top: 1rem; }
+.demo-document .demo-result-bar { flex-wrap: wrap; gap: .5rem; }
+.demo-ocr-page { border: 1px solid #cbd5e1; border-radius: .5rem; padding: .8rem; margin: .75rem 0; }
+.demo-ocr-page h3 { margin: 0 0 .5rem; }
+.demo-ocr-page details { margin: .65rem 0; }
+.demo-ocr-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; font-size: .86rem; line-height: 1.5; }
+.demo-fields { margin: .5rem 0; }
+.demo-fields > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .5rem; border-bottom: 1px solid #cbd5e1; padding: .4rem 0; }
+.demo-fields dt { font-weight: 600; overflow-wrap: anywhere; }
+.demo-fields dd { margin: 0; overflow-wrap: anywhere; }
+.demo-warning { color: #854d0e; background: #fef3c7; padding: .45rem .65rem; border-radius: .35rem; }
+.demo-image-preview { display: block; width: 100%; max-height: 35rem; object-fit: contain; background: #f1f5f9; }

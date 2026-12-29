@@ -228,3 +228,63 @@ test("uploaded PDFs survive every mode card and dropdown change until samples ar
   await act(async () => extractButton().props.onClick());
   assert.deepEqual(JSON.parse(calls.at(-1).options.body), { sample: "invoice", mode: "HYBRID" });
 });
+
+test("unified OCR replaces OCRSTREAM publicly, retains explicit-only requests and displays page diagnostics", async () => {
+  const calls = [];
+  await mount(async (url, options) => {
+    calls.push({ url, options });
+    return json(options?.method === "POST" ? {
+      mode: "OCR", libraryVersion: "2.4.0", tables: [], seconds: 3,
+      resultStatus: "TEXT_ONLY",
+      warnings: [{ code: "PAGE_NO_TEXT", page: 2, message: "OCR found no readable text on this page." }],
+      document: { documentType: "RECEIPT", text: "GP visit NZD 50.00", requiresReview: true,
+        pages: [{ page: 1, text: "GP visit NZD 50.00", fields: [{ label: "Total", value: "50.00", requiresReview: true }] },
+          { page: 2, text: "", requiresReview: true }] },
+    } : { ...config, availableModes: [...config.availableModes, "OCR", "HYBRID"] });
+  });
+  assert.deepEqual(renderer.root.findByType("select").findAllByType("option").map(o => o.children[0]),
+    ["STREAM", "LATTICE", "OCR", "HYBRID"]);
+  const card = renderer.root.findAllByType("button").find(button => button.props.className?.includes("demo-sample") &&
+    button.findAllByType("span")[0]?.children[0] === "OCR");
+  await act(async () => card.props.onClick());
+  assert.equal(calls.length, 1);
+  await act(async () => extractButton().props.onClick());
+  assert.deepEqual(JSON.parse(calls[1].options.body), { sample: "scanned", mode: "OCR" });
+  const rendered = JSON.stringify(renderer.toJSON());
+  for (const expected of ["GP visit NZD 50.00", "Total", "Review recommended", "No readable text detected on this page", "No tables detected", "Download JSON", "Download text"]) assert.ok(rendered.includes(expected), expected);
+});
+
+test("image uploads stay local until an explicit OCR request and cannot be submitted in table mode", async () => {
+  const calls = [];
+  await mount(async (url, options) => {
+    calls.push({ url, options });
+    return json(options?.method === "POST" ? { ...extraction, mode: "OCR", document: { pages: [] } } :
+      { ...config, availableModes: ["STREAM", "OCR", "HYBRID"] });
+  });
+  await act(async () => renderer.root.findByType("select").props.onChange({ target: { value: "OCR" } }));
+  const file = new File(["synthetic"], "scan.png", { type: "image/png" });
+  await act(async () => renderer.root.findByType("input").props.onChange({ target: { files: [file], value: file.name } }));
+  assert.ok(renderer.root.findAllByType("img").some(img => img.props.alt === "Selected image document"));
+  await act(async () => renderer.root.findByType("select").props.onChange({ target: { value: "STREAM" } }));
+  assert.equal(extractButton().props.disabled, true);
+  assert.equal(calls.length, 1);
+  await act(async () => renderer.root.findByType("select").props.onChange({ target: { value: "OCR" } }));
+  await act(async () => extractButton().props.onClick());
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.body.get("file").name, "scan.png");
+  assert.equal(calls[1].options.body.get("mode"), "OCR");
+});
+
+test("capability check is manual and can fall back to an older server without sending a document", async () => {
+  const calls = [];
+  await mount(async (url, options) => {
+    calls.push({ url, options });
+    return json(url === "/demo-config.json" ? { ...config, availableModes: ["STREAM", "OCR", "HYBRID"] } : config.availableModes);
+  });
+  assert.equal(calls.length, 1);
+  await act(async () => renderer.root.findAllByType("button").find(b => b.children[0] === "Check API capabilities").props.onClick());
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, config.apiBaseUrl + "/api/v1/modes");
+  assert.equal(calls[1].options.method, "GET");
+  assert.deepEqual(renderer.root.findByType("select").findAllByType("option").map(o => o.children[0]), config.availableModes);
+});

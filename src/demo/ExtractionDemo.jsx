@@ -9,8 +9,13 @@ const configuredBase = (import.meta.env.VITE_API_BASE_URL || "").replace(
   "",
 );
 const sampleURL = (file) => `${import.meta.env.BASE_URL}samples/${file}`;
-const allModes = ["STREAM", "LATTICE", "OCRSTREAM", "HYBRID"];
-const readyMessage = "Choose a document and extraction mode, then click Extract tables.";
+const allModes = ["STREAM", "LATTICE", "OCRSTREAM", "OCR", "HYBRID"];
+const publicModes = (modes) => allModes.filter((value) =>
+  modes.includes(value) && !(value === "OCRSTREAM" && modes.includes("OCR")));
+const sampleModes = (modes) => examples.map((example) => example.id === "scanned" && modes.includes("OCR")
+  ? { ...example, mode: "OCR", detail: "Recognise text, tables and document fields from a scan." } : example);
+const isImage = (file) => !!file && (/^image\/(png|jpeg)$/i.test(file.type) || /\.(png|jpe?g)$/i.test(file.name));
+const readyMessage = "Choose a document and extraction mode, then click Extract.";
 const examples = [
   {
     id: "scanned",
@@ -43,6 +48,47 @@ const examples = [
   },
 ];
 
+function downloadFile(content, type, filename) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function DocumentResult({ document: doc }) {
+  return (
+    <section className="demo-document">
+      <div className="demo-result-bar">
+        <strong>Recognised document</strong>
+        <button onClick={() => downloadFile(JSON.stringify(doc, null, 2), "application/json", "ocr-document.json")}>Download JSON</button>
+        <button onClick={() => downloadFile(doc.text || "", "text/plain", "ocr-text.txt")}>Download text</button>
+      </div>
+      <p className="demo-note">Document type: {doc.documentType || "Unknown"} · {doc.requiresReview ? "Review recommended" : "Check extracted values against the original"}</p>
+      {(doc.pages || []).map((page, index) => (
+        <section className="demo-ocr-page" key={page.page ?? index}>
+          <h3>Page {page.page ?? index + 1}</h3>
+          {page.requiresReview && <p className="demo-warning">This page requires review.</p>}
+          <details open>
+            <summary>Recognised text (reconstructed reading order)</summary>
+            {page.text?.trim() ? <pre className="demo-ocr-text">{page.text}</pre> : <p className="demo-warning">No readable text detected on this page. Review the source image; this does not mean the page is blank.</p>}
+          </details>
+          {!!page.fields?.length && <details open><summary>Recognised fields ({page.fields.length})</summary>
+            <dl className="demo-fields">{page.fields.map((field, i) =>
+              <div key={i}><dt>{field.label || field.key}</dt><dd>{String(field.value ?? "")}
+                {field.requiresReview && <span className="demo-warning"> · Review</span>}
+              </dd></div>)}</dl>
+          </details>}
+          {!!page.validations?.length && <details><summary>Validation findings ({page.validations.length})</summary>
+            <ul>{page.validations.map((finding, i) => <li key={i}>{finding.status}: {finding.message || finding.code}</li>)}</ul>
+          </details>}
+          {(page.entities?.length > 0 || page.records?.length > 0 || page.evidence) && <details><summary>Structured data and source evidence</summary><pre className="demo-ocr-text">{JSON.stringify({ entities: page.entities, records: page.records, evidence: page.evidence }, null, 2)}</pre></details>}
+        </section>
+      ))}
+      {!doc.pages?.length && <p className="demo-note">{doc.text?.trim() || "No readable text was reported."}</p>}
+    </section>
+  );
+}
 function downloadCSV(table) {
   const url = URL.createObjectURL(
     new Blob([table.csv], { type: "text/csv;charset=utf-8" }),
@@ -69,6 +115,7 @@ export default function ExtractionDemo() {
   const [upload, setUpload] = useState(null);
   const [preview, setPreview] = useState(sampleURL("statement.pdf"));
   const [mode, setMode] = useState("STREAM");
+  const [capabilityMessage, setCapabilityMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(readyMessage);
   const [error, setError] = useState("");
@@ -114,15 +161,13 @@ export default function ExtractionDemo() {
         )
           throw new Error("The extraction service address must use HTTPS.");
         if (active) {
-          const configuredModes = Array.isArray(config.availableModes)
-            ? allModes.filter((value) => config.availableModes.includes(value))
-            : allModes;
+          const configuredModes = publicModes(Array.isArray(config.availableModes) ? config.availableModes : allModes);
           if (configuredModes.length === 0)
             throw new Error("No extraction modes are enabled on this demo.");
           setAvailableModes(configuredModes);
           setMode((value) => configuredModes.includes(value) ? value : configuredModes[0]);
           if (selected && !configuredModes.includes(selected.mode)) {
-            const fallback = examples.find((example) => configuredModes.includes(example.mode));
+            const fallback = sampleModes(configuredModes).find((example) => configuredModes.includes(example.mode));
             setSelected(fallback || null);
             if (fallback) setPreview(sampleURL(fallback.file));
           }
@@ -133,7 +178,7 @@ export default function ExtractionDemo() {
           setSettings("ready");
           setUploadsEnabled(config.uploadsEnabled !== false);
           setSettingsMessage(
-            "Your document is sent for processing only when you click Extract tables.",
+            "Your document is sent for processing only when you click Extract.",
           );
         }
       } catch (err) {
@@ -159,6 +204,35 @@ export default function ExtractionDemo() {
     };
   }, [settingsAttempt]);
 
+  const visibleExamples = sampleModes(availableModes);
+  const incompatibleImage = isImage(upload) && mode !== "OCR";
+  async function checkCapabilities() {
+    if (busy || request.current || settings !== "ready") return;
+    setBusy(true);
+    setCapabilityMessage("Checking available modes…");
+    request.current = new AbortController();
+    try {
+      const { response, data } = await extractionJSON(
+        `${apiBase}/api/v1/modes`, { method: "GET" }, request.current, 10000);
+      const modes = publicModes(Array.isArray(data) ? data : []);
+      if (!response.ok || !modes.length) throw new Error("No supported modes were reported.");
+      setAvailableModes(modes);
+      if (!modes.includes(mode)) setMode(modes.includes("OCR") && mode === "OCRSTREAM" ? "OCR" : modes[0]);
+      if (selected) {
+        const next = sampleModes(modes).find((item) => item.id === selected.id && modes.includes(item.mode))
+          || sampleModes(modes).find((item) => modes.includes(item.mode));
+        setSelected(next);
+        setPreview(sampleURL(next.file));
+      }
+      reset();
+      setCapabilityMessage("API reports: " + modes.join(", "));
+    } catch (error) {
+      setCapabilityMessage("Could not check capabilities. Try again or contact the maintainer.");
+    } finally {
+      request.current = null;
+      setBusy(false);
+    }
+  }
   function reset() {
     setResult(null);
     setError("");
@@ -189,8 +263,13 @@ export default function ExtractionDemo() {
   function chooseUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
+    if (isImage(file) && mode !== "OCR") {
+      setError("Choose OCR mode to process PNG or JPEG images.");
+      event.target.value = "";
+      return;
+    }
     if (file.size > maxUploadMiB * 1024 * 1024) {
-      setError(`Choose a PDF no larger than ${maxUploadMiB} MiB.`);
+      setError(`Choose a document no larger than ${maxUploadMiB} MiB.`);
       event.target.value = "";
       return;
     }
@@ -202,7 +281,7 @@ export default function ExtractionDemo() {
     reset();
   }
   async function extract() {
-    if (busy || request.current || settings !== "ready") return;
+    if (busy || request.current || settings !== "ready" || incompatibleImage || (!upload && !selected)) return;
     setBusy(true);
     setError("");
     setResult(null);
@@ -299,16 +378,15 @@ export default function ExtractionDemo() {
       <main className="demo-main">
         <div className="demo-eyebrow">FROM DOCUMENT TO DATA</div>
         <h1>
-          Your table is in a PDF.
+          Your document contains data.
           <br />
           <span>Put it back to work.</span>
         </h1>
         <p className="demo-intro">
-          Choose a synthetic example. Extract its tables with Java. Download the
-          actual CSV.
+          Choose a synthetic example or upload a document. Extract tables with Java or use OCR for recognised text and structured fields.
         </p>
         <div className="demo-samples" aria-label="Sample documents">
-          {examples.map((example) => (
+          {visibleExamples.map((example) => (
             <button
               key={example.id}
               disabled={busy || !availableModes.includes(example.mode)}
@@ -336,8 +414,9 @@ export default function ExtractionDemo() {
                   ? "Loading demo settings"
                   : "Demo settings are unavailable"}
             </strong>
-            <p>{settingsMessage}</p>
+            <p>{settingsMessage}</p>{capabilityMessage && <p>{capabilityMessage}</p>}
           </div>
+          {settings === "ready" && <button disabled={busy} onClick={checkCapabilities}>Check API capabilities</button>}
           {settings === "offline" && (
             <button onClick={() => setSettingsAttempt((value) => value + 1)}>
               Reload settings
@@ -348,14 +427,14 @@ export default function ExtractionDemo() {
           This public demo processes one document at a time. If the service is busy,
           please retry shortly.
         </p>
-        {availableModes.length < allModes.length && (
+        {availableModes.length < 4 && (
           <p className="demo-note">
             Live demo: {availableModes.join(", ")}. Other modes are not enabled on this demo.
           </p>
         )}
-        {["OCRSTREAM", "HYBRID"].includes(mode) && (
+        {["OCR", "OCRSTREAM", "HYBRID"].includes(mode) && (
           <p className="demo-note">
-            OCR can misread text. Review extracted values against the source PDF.
+            OCR can misread text. Review extracted values against the source document. Advanced neural handwriting models are not enabled on this small-host demo.
           </p>
         )}
         {mode === "HYBRID" && (
@@ -366,34 +445,32 @@ export default function ExtractionDemo() {
         <section className="demo-workspace">
           <div className="demo-panel">
             <div className="demo-panel-head">
-              <h2>Source PDF</h2>
+              <h2>Source document</h2>
               <a href={preview} target="_blank" rel="noreferrer">
-                Open PDF
+                Open source
               </a>
             </div>
-            <iframe
-              title="Selected PDF document"
-              src={preview + (upload ? "" : "#toolbar=0&view=FitH")}
-            />
+            {isImage(upload) ? <img className="demo-image-preview" src={preview} alt="Selected image document" /> :
+            <iframe title="Selected PDF document" src={preview + (upload ? "" : "#toolbar=0&view=FitH")} />}
             <div className="demo-upload">
               <label htmlFor="pdf-upload">
-                Or choose your own PDF (up to {maxUploadMiB} MiB{maxPages ? `, ${maxPages} pages` : ""})
+                Or choose your own {mode === "OCR" ? "PDF, PNG or JPEG" : "PDF"} (up to {maxUploadMiB} MiB{maxPages ? `, ${maxPages} pages` : ""})
               </label>
               <input
                 id="pdf-upload"
                 ref={input}
                 type="file"
-                accept="application/pdf"
+                accept={mode === "OCR" ? "application/pdf,image/png,image/jpeg" : "application/pdf"}
                 disabled={busy || settings !== "ready" || !uploadsEnabled}
                 onChange={chooseUpload}
               />
               {upload && (
                 <div>
                   <p>{upload.name}</p>
-                  <p className="demo-note">Your PDF stays selected when you switch parsing modes.</p>
+                  <p className="demo-note">Your document stays selected when you switch parsing modes.</p>
                   <button
                     disabled={busy}
-                    onClick={() => chooseSample(examples.find((example) => example.mode === mode) || examples[2])}
+                    onClick={() => chooseSample(visibleExamples.find((example) => example.mode === mode) || visibleExamples.find((example) => availableModes.includes(example.mode)))}
                   >
                     Use sample PDFs
                   </button>
@@ -425,16 +502,17 @@ export default function ExtractionDemo() {
               </label>
               <button
                 className="demo-primary"
-                disabled={busy || settings !== "ready"}
+                disabled={busy || settings !== "ready" || incompatibleImage || (!selected && !upload)}
                 onClick={extract}
               >
                 {busy
                   ? "Extracting…"
                   : settings === "checking"
                     ? "Loading settings…"
-                    : "Extract tables"}
+                    : mode === "OCR" ? "Extract document" : "Extract tables"}
               </button>
             </div>
+            {incompatibleImage && <p className="demo-warning">Select OCR mode to extract this image.</p>}
             <p
               className={
                 "demo-status" + (error ? " error" : result ? " success" : "")
@@ -449,17 +527,21 @@ export default function ExtractionDemo() {
                 <h3>See what comes out.</h3>
                 <p>
                   {settings === "ready"
-                    ? "Choose Extract tables to run a fresh extraction."
+                    ? "Click Extract to run a fresh extraction."
                     : "PDF previews are available while demo settings load."}
                 </p>
                 <p>
                   STREAM reads text. LATTICE follows borders.
                   <br />
-                  OCRSTREAM reads image-only pages.
+                  {availableModes.includes("OCR") ? "OCR recognises text, tables and fields, including image-only pages." : "OCRSTREAM reads image-only pages."}
                 </p>
               </div>
             )}
-            {result?.tables.map((table, index) => (
+            {result?.warnings?.map((warning, i) => <p className="demo-warning" key={i}>{warning.page ? `Page ${warning.page}: ` : ""}{warning.message}</p>)}
+            {result && !result.tables?.length && <p className="demo-warning">No tables detected. {result.document ? "See the recognised document below." : "This does not establish that the source has no text; try OCR."}</p>}
+            {result?.mode === "OCR" && !result.document && <p className="demo-warning">No OCR document details were returned. Check the API version and capabilities.</p>}
+            {result?.document && <DocumentResult document={result.document} />}
+            {result?.tables?.map((table, index) => (
               <div key={table.filename}>
                 <div className="demo-result-bar">
                   <span>
@@ -506,7 +588,7 @@ export default function ExtractionDemo() {
         <footer className="demo-footer">
           <span>All included documents are synthetic.</span>
           <span>
-            PDFs are sent to the extraction server for processing. Temporary
+            Documents are sent to the extraction server for processing. Temporary
             files are deleted after each extraction. Use synthetic or
             non-sensitive documents in this public demo.
           </span>
