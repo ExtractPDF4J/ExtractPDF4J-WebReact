@@ -3,7 +3,7 @@
   "availableModes": [
     "STREAM",
     "LATTICE",
-    "OCRSTREAM",
+    "OCR",
     "HYBRID"
   ],
   "maxUploadMiB": 5,
