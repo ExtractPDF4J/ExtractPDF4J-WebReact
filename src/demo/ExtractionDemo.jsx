@@ -76,8 +76,27 @@ function DocumentResult({ document: doc }) {
           {!!page.fields?.length && <details open><summary>Recognised fields ({page.fields.length})</summary>
             <dl className="demo-fields">{page.fields.map((field, i) =>
               <div key={i}><dt>{field.label || field.key}</dt><dd>{String(field.value ?? "")}
+                {Number.isFinite(field.minimumOcrConfidence) && field.minimumOcrConfidence >= 0 &&
+                  <small title="Lowest source token score. This is not a probability of correctness."> · Raw OCR score {field.minimumOcrConfidence.toFixed(1)}</small>}
+                {field.association === "numeric_retry" && <span className="demo-warning"> · Check corrected digits against the original</span>}
                 {field.requiresReview && <span className="demo-warning"> · Review</span>}
               </dd></div>)}</dl>
+          </details>}
+          {!!page.records?.length && <details open>
+            <summary>Extracted records ({page.records.length})</summary>
+            {page.records.map((record, i) => (
+              <section key={i}>
+                <strong>{String(record.kind || "Record").replaceAll("_", " ")} {i + 1}</strong>
+                {record.requiresReview && <span className="demo-warning"> · Review</span>}
+                <dl className="demo-fields">
+                  {Object.entries(record.values || {}).map(([name, value]) => (
+                    <div key={name}><dt>{name.replaceAll("_", " ")}</dt><dd>{String(value?.text ?? "")}</dd></div>
+                  ))}
+                </dl>
+                {!!record.validations?.length && <ul>{record.validations.map((v, j) =>
+                  <li key={j}>{v.status} {v.message || v.code}</li>)}</ul>}
+              </section>
+            ))}
           </details>}
           {!!page.validations?.length && <details><summary>Validation findings ({page.validations.length})</summary>
             <ul>{page.validations.map((finding, i) => <li key={i}>{finding.status}: {finding.message || finding.code}</li>)}</ul>

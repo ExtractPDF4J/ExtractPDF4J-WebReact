@@ -238,7 +238,10 @@ test("unified OCR replaces OCRSTREAM publicly, retains explicit-only requests an
       resultStatus: "TEXT_ONLY",
       warnings: [{ code: "PAGE_NO_TEXT", page: 2, message: "OCR found no readable text on this page." }],
       document: { documentType: "RECEIPT", text: "GP visit NZD 50.00", requiresReview: true,
-        pages: [{ page: 1, text: "GP visit NZD 50.00", fields: [{ label: "Total", value: "50.00", requiresReview: true }] },
+        pages: [{ page: 1, text: "GP visit NZD 50.00", fields: [{ label: "Total", value: "50.00", requiresReview: true,
+          association: "numeric_retry", minimumOcrConfidence: 71.25 }, { label: "Ref", value: "Q", minimumOcrConfidence: -1 }],
+          records: [{ kind: "RECEIPT_LINE", requiresReview: true, values: { unit_price: { text: "50.00" } },
+            validations: [{ status: "UNVERIFIED", message: "Verify receipt amount" }] }] },
           { page: 2, text: "", requiresReview: true }] },
     } : { ...config, availableModes: [...config.availableModes, "OCR", "HYBRID"] });
   });
@@ -251,6 +254,10 @@ test("unified OCR replaces OCRSTREAM publicly, retains explicit-only requests an
   await act(async () => extractButton().props.onClick());
   assert.deepEqual(JSON.parse(calls[1].options.body), { sample: "scanned", mode: "OCR" });
   const rendered = JSON.stringify(renderer.toJSON());
+  assert.ok(renderer.root.findAllByType("dt").some(node => node.children[0] === "unit price"));
+  assert.ok(renderer.root.findAllByType("li").some(node => node.children.includes("Verify receipt amount")));
+  assert.ok(rendered.includes("71.3") && !rendered.includes("-1.0"));
+  assert.ok(rendered.includes("Check corrected digits"));
   for (const expected of ["GP visit NZD 50.00", "Total", "Review recommended", "No readable text detected on this page", "No tables detected", "Download JSON", "Download text"]) assert.ok(rendered.includes(expected), expected);
 });
 
