@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Github,
   BookOpen,
@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Download,
   Play,
+  Pause,
 } from "lucide-react";
 import Brand from "../Brand.jsx";
 import data from "./preview-data.json";
@@ -38,19 +39,27 @@ const modes = {
     title: "Ruled tables",
     icon: Grid2X2,
     file: "invoice.pdf",
-    pages: 2,
+    pages: 1,
     path: "lattice",
     description:
       "Follow visible horizontal and vertical lines to identify cells and keep their values together.",
   },
-  OCRSTREAM: {
+  HYBRID: {
+    title: "Mixed layouts",
+    icon: Layers3,
+    file: "invoice.pdf",
+    pages: 1,
+    path: "hybrid",
+    description: "Compare extraction strategies page by page when a PDF contains different table layouts.",
+  },
+  OCR: {
     title: "Scanned documents",
     icon: ScanLine,
-    file: "scanned.pdf",
+    file: "medical-receipt.png",
     pages: 1,
     path: "ocr-stream",
     description:
-      "Recognise text in page images with Tesseract, then organise the recognised words into columns.",
+      "Read scanned PDFs and images with Tesseract. Review detected fields, tables and records alongside the source text.",
   },
 };
 const examples = {
@@ -64,13 +73,35 @@ const examples = {
   ].join("\n"),
 };
 
-function Preview() {
+const rotation = ["STREAM", "OCR", "LATTICE"];
+
+export function Preview() {
   const [mode, setMode] = useState("STREAM");
-  const [format, setFormat] = useState("Table");
+  const [view, setView] = useState(null);
+  const [playing, setPlaying] = useState(() =>
+    typeof window !== "undefined" && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  );
+  const [hovered, setHovered] = useState(false);
+  useEffect(() => {
+    if (!playing || hovered) return;
+    const timer = setInterval(() => {
+      setMode(current => rotation[(rotation.indexOf(current) + 1) % rotation.length]);
+      setView(null);
+    }, 7000);
+    return () => clearInterval(timer);
+  }, [playing, hovered]);
+  const format = view ?? (mode === "OCR" ? "Fields" : "Tables");
   const sample = modes[mode];
-  const result = data[mode];
+  const result = data[mode === "HYBRID" ? "LATTICE" : mode];
+  const rows = result.rows.map(row => Object.fromEntries(
+    result.fields.map((field, i) => [field, row[i]]),
+  ));
+  const plainText = [sample.file, ...result.rows.map(row => row.join("  ")),
+    ...Object.entries(result.details).map(([label, value]) => label + ": " + value)].join("\n");
   return (
-    <div className="hp-preview" aria-label="Synthetic sample output preview">
+    <div className="hp-preview" role="region" aria-label="Synthetic sample output preview"
+      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+      onFocus={event => { if (!event.target.closest(".hp-rotation")) setPlaying(false); }}>
       <div className="hp-preview-bar">
         <div className="hp-dots" aria-hidden="true">
           <i />
@@ -79,6 +110,10 @@ function Preview() {
         </div>
         <span>ExtractPDF4J workspace</span>
         <b>SYNTHETIC EXAMPLE</b>
+        <button className="hp-rotation" aria-label={playing ? "Pause examples" : "Play examples"}
+          onClick={() => setPlaying(value => !value)}>
+          {playing ? <Pause size={14} /> : <Play size={14} />}
+        </button>
       </div>
       <div className="hp-preview-body">
         <div className="hp-file">
@@ -88,18 +123,18 @@ function Preview() {
           <div>
             <strong>{sample.file}</strong>
             <small>
-              {sample.title} · {sample.pages}{" "}
+              {result.type} · {sample.pages}{" "}
               {sample.pages === 1 ? "page" : "pages"}
             </small>
           </div>
-          <span className="hp-file-type">PDF</span>
+          <span className="hp-file-type">{sample.file.split(".").pop().toUpperCase()}</span>
         </div>
         <div className="hp-modes" aria-label="Sample extraction strategy">
           {Object.keys(modes).map((key) => (
             <button
               key={key}
               aria-pressed={mode === key}
-              onClick={() => setMode(key)}
+              onClick={() => { setPlaying(false); setView(null); setMode(key); }}
             >
               {key}
             </button>
@@ -109,26 +144,33 @@ function Preview() {
           <span />
           <Layers3 size={17} />
           <span />
-          <p>Structured table output</p>
+          <p>Structured document output</p>
         </div>
         <div className="hp-output">
           <div className="hp-output-head">
             <strong>
-              <Table2 size={15} /> Extracted rows
+              <Table2 size={15} /> Extraction results
             </strong>
             <div>
-              {["Table", "JSON"].map((key) => (
+              {["Text", "Tables", "Fields", "JSON"].map((key) => (
                 <button
                   key={key}
                   aria-pressed={format === key}
-                  onClick={() => setFormat(key)}
+                  onClick={() => { setPlaying(false); setView(key); }}
                 >
                   {key}
                 </button>
               ))}
             </div>
           </div>
-          {format === "Table" ? (
+          <div className="hp-result-view" key={mode + format}>
+          {format === "Text" ? <pre className="hp-json">{plainText}</pre>
+          : format === "Fields" ? (
+            <dl className="hp-record">
+              {Object.entries(result.details).map(([name, value]) =>
+                <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+            </dl>
+          ) : format === "Tables" ? (
             <div className="hp-table-scroll">
               <table>
                 <thead>
@@ -153,21 +195,14 @@ function Preview() {
             </div>
           ) : (
             <pre className="hp-json">
-              {JSON.stringify(
-                result.rows.map((row) =>
-                  Object.fromEntries(
-                    result.fields.map((field, i) => [field, row[i]]),
-                  ),
-                ),
-                null,
-                2,
-              )}
+              {JSON.stringify({ documentType: result.type, fields: result.details, rows }, null, 2)}
             </pre>
           )}
+          </div>
         </div>
         <div className="hp-preview-meta">
           <span>
-            <Braces size={14} /> CSV · JSON · Java objects
+            <Braces size={14} /> CSV · JSON · Excel · Java objects
           </span>
           <span>Selected fields shown</span>
         </div>
@@ -175,7 +210,7 @@ function Preview() {
       <div className="hp-preview-note">
         <BookOpen size={14} />
         <span>
-          Verified sample output. This preview does not run extraction.
+          Illustrative examples only. Try the live demo to run extraction.
         </span>
       </div>
     </div>
@@ -241,17 +276,17 @@ export default function ExtractPDF4JLanding() {
           <div className="hp-container hp-hero-grid">
             <div className="hp-hero-copy">
               <p className="hp-eyebrow">
-                <span /> THE JAVA PDF EXTRACTION LIBRARY
+                <span /> THE OPEN-SOURCE JAVA DOCUMENT EXTRACTION LIBRARY
               </p>
               <h1>
-                Turn PDF tables
+                Turn documents
                 <br />
-                into <span>usable data.</span>
+                into <span>structured data.</span>
               </h1>
               <p className="hp-hero-description">
-                Bring structure to your documents. Extract tables from
-                text-based and scanned PDFs with a Java library built for your
-                application workflows.
+                Extract text, tables, key-value pairs and structured records from
+                PDFs, scans and images. Use OCR, layout analysis and automatic
+                document classification in your Java applications.
               </p>
               <div className="hp-actions">
                 <a className="hp-button hp-primary" href={DOCS + "quickstart/"}>
@@ -259,7 +294,7 @@ export default function ExtractPDF4JLanding() {
                 </a>
                 <a className="hp-button hp-demo-cta" href="#demo">
                   <Play size={17} fill="currentColor" aria-hidden="true" />
-                  Explore the demo
+                  Try the live demo
                   <ChevronRight size={18} aria-hidden="true" />
                 </a>
               </div>
@@ -269,6 +304,7 @@ export default function ExtractPDF4JLanding() {
                 </span>
                 <span>Apache 2.0</span>
                 <span>Open source</span>
+                <span>PDF · PNG · JPEG</span>
               </div>
             </div>
             <Preview />
@@ -324,17 +360,6 @@ export default function ExtractPDF4JLanding() {
                 );
               })}
             </div>
-            <aside className="hp-hybrid">
-              <Layers3 size={22} />
-              <div>
-                <strong>Not sure which strategy to choose?</strong>
-                <p>
-                  HYBRID compares extraction strategies per page. Inspect the
-                  output to decide whether it meets your needs.
-                </p>
-              </div>
-              <a href={DOCS + "how-it-works/hybrid/"}>Read about HYBRID</a>
-            </aside>
           </div>
         </section>
         <section id="developers" className="hp-developers">
@@ -433,8 +458,7 @@ export default function ExtractPDF4JLanding() {
                 <Code2 size={25} />
                 <h3>Run the right parser</h3>
                 <p>
-                  Select STREAM, LATTICE or OCRSTREAM to match the document
-                  structure, or explore HYBRID.
+                  Choose STREAM, LATTICE, HYBRID or OCR to match your document.
                 </p>
               </article>
               <article>
@@ -513,7 +537,7 @@ export default function ExtractPDF4JLanding() {
           <div>
             <Brand />
             <p>
-              Structured data from PDF tables.
+              Structured data from PDFs, scans and images.
               <br />A reusable part of your Java workflow.
             </p>
           </div>

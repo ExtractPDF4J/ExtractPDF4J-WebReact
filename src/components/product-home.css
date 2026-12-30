@@ -472,7 +472,7 @@
 }
 .hp-capabilities {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 22px;
 }
 .hp-capabilities article {
@@ -528,34 +528,6 @@
   color: var(--blue);
   font-size: 12px;
   font-weight: 650;
-}
-.hp-hybrid {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  padding: 21px 25px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  margin-top: 23px;
-  background: #f8faff;
-  color: #5174c4;
-}
-.hp-hybrid strong {
-  font-size: 13px;
-  font-weight: 650;
-  color: #364766;
-}
-.hp-hybrid p {
-  font-size: 12px;
-  color: #78869c;
-  margin: 2px 0 0;
-}
-.hp-hybrid > a {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--blue);
 }
 .hp-developers {
   background: #101b30;
@@ -956,6 +928,7 @@
     font-size: 31px;
   }
   .hp-capabilities {
+    grid-template-columns: repeat(2, 1fr);
     gap: 14px;
   }
   .hp-capabilities article {
@@ -1142,16 +1115,6 @@
     font-size: 14px;
     margin-bottom: 20px;
   }
-  .hp-hybrid {
-    flex-wrap: wrap;
-    padding: 20px;
-  }
-  .hp-hybrid > div {
-    flex: 1;
-  }
-  .hp-hybrid > a {
-    margin-left: 38px;
-  }
   .hp-developer-grid {
     grid-template-columns: 1fr;
     gap: 32px;
@@ -1226,4 +1189,59 @@
   .hp-section {
     padding: 55px 0;
   }
+}
+
+.hp-hero-copy {
+  container-type: inline-size;
+  min-width: 0;
+}
+.hp-hero .hp-hero-copy h1 {
+  font-size: min(71px, 10.2cqi);
+  letter-spacing: -0.05em;
+}
+.hp-hero-facts, .hp-output-head, .hp-preview-meta {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  height: auto;
+}
+.hp-preview-bar .hp-rotation {
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  border: 1px solid #dae3f1;
+  background: white;
+  color: #365edb;
+  border-radius: 5px;
+}
+.hp-result-view {
+  height: 184px;
+  overflow: auto;
+}
+.hp-result-view .hp-json {
+  max-height: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hp-record {
+  margin: 0;
+  font-size: 12px;
+}
+.hp-record > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 14px;
+  min-height: 45px;
+  border-bottom: 1px solid #edf1f7;
+}
+.hp-record dt { color: #56657d; }
+.hp-record dd {
+  text-align: right;
+  font-weight: 600;
+  margin-left: 10px;
+}
+@media (max-width: 480px) {
+  .hp-preview-bar .hp-dots { display: none; }
+  .hp-record { font-size: 10px; }
+  .hp-modes button { font-size: 8px; }
 }

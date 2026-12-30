@@ -21,54 +21,85 @@
         "ATM CASH WITHDRAWAL - MADHAPUR",
         "10,000.00"
       ]
-    ]
+    ],
+    "type": "Bank statement",
+    "details": {
+      "Period": "April 2025",
+      "Currency": "INR",
+      "Statement type": "Current account",
+      "Opening balance": "INR 45,000.00"
+    }
   },
   "LATTICE": {
+    "type": "Invoice",
     "fields": [
-      "Line",
+      "Item",
       "Qty",
-      "Total"
+      "NZD"
     ],
     "rows": [
       [
+        "Design",
+        "2",
+        "120.00"
+      ],
+      [
+        "Printing",
+        "3",
+        "60.00"
+      ],
+      [
+        "Delivery",
         "1",
-        "2",
-        "31.90"
+        "20.00"
       ],
       [
-        "2",
-        "3",
-        "57.45"
+        "GST",
+        "15%",
+        "30.00"
       ],
       [
-        "3",
-        "4",
-        "89.40"
+        "Total",
+        "",
+        "230.00"
       ]
-    ]
+    ],
+    "details": {
+      "Invoice number": "INV-1042",
+      "Subtotal": "NZD 200.00",
+      "GST (15%)": "NZD 30.00",
+      "Total": "NZD 230.00"
+    }
   },
-  "OCRSTREAM": {
+  "OCR": {
+    "type": "Medical receipt",
     "fields": [
-      "Date",
-      "Description",
-      "Balance"
+      "Service",
+      "Qty",
+      "NZD"
     ],
     "rows": [
       [
-        "01/10/2026",
-        "Salary credit",
-        "26250.00"
+        "Consultation",
+        "1",
+        "60.00"
       ],
       [
-        "02/10/2026",
-        "City council rates",
-        "26209.25"
+        "Supplies",
+        "1",
+        "5.00"
       ],
       [
-        "03/10/2026",
-        "Supermarket groceries",
-        "26151.25"
+        "Total paid",
+        "",
+        "65.00"
       ]
-    ]
+    ],
+    "details": {
+      "Provider": "Example Medical Centre",
+      "Visit date": "12 May 2026",
+      "Payment method": "Card",
+      "Amount paid": "NZD 65.00"
+    }
   }
 }
