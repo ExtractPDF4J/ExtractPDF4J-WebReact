@@ -295,3 +295,40 @@ test("capability check is manual and can fall back to an older server without se
   assert.equal(calls[1].options.method, "GET");
   assert.deepEqual(renderer.root.findByType("select").findAllByType("option").map(o => o.children[0]), config.availableModes);
 });
+
+test("business OCR is opt-in, displays empty and missing-result states without asserting candidates", async () => {
+  const calls = [];
+  const empty = { schemaVersion:1, scopes:[{page:1,kind:"UNRESOLVED",fields:[{role:"total", assertion:{state:"UNRESOLVED",candidateNotAsserted:"SHOULD_NOT_RENDER"}}]}], records:[], checks:[], links:[], issues:[], source:{evidence:[]} };
+  let reply = { ...extraction, mode:"OCR", businessIntelligence:empty };
+  await mount(async (url, options) => {
+    if (url === "/demo-config.json") return json({...config, availableModes:["STREAM","OCR"]});
+    calls.push(JSON.parse(options.body)); return json(reply);
+  });
+  await act(async () => renderer.root.findByType("select").props.onChange({target:{value:"OCR"}}));
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "checkbox").props.onChange({target:{checked:true}}));
+  await act(async () => extractButton().props.onClick());
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].businessIntelligence, true);
+  assert.match(JSON.stringify(renderer.toJSON()), /No supported business values/);
+  assert.doesNotMatch(JSON.stringify(renderer.toJSON()), /SHOULD_NOT_RENDER/);
+  reply = extraction;
+  await act(async () => extractButton().props.onClick());
+  assert.match(JSON.stringify(renderer.toJSON()), /Business intelligence was not returned/);
+  assert.doesNotMatch(JSON.stringify(renderer.toJSON()), /No supported business values/);
+});
+test("business OCR reports backend errors and timeouts", async () => {
+  let failure = 503;
+  await mount(async (url) => {
+    if (url === "/demo-config.json") return json({...config, availableModes:["STREAM","OCR"]});
+    if (failure === 503) return new Response(JSON.stringify({error:"Business intelligence is not available on this deployment."}), {status:503,headers:{"Content-Type":"application/json"}});
+    throw new DOMException("deadline", "AbortError");
+  });
+  await act(async () => renderer.root.findByType("select").props.onChange({target:{value:"OCR"}}));
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "checkbox").props.onChange({target:{checked:true}}));
+  await act(async () => extractButton().props.onClick());
+  assert.match(JSON.stringify(renderer.toJSON()), /not available on this deployment/);
+  failure = 504;
+  await act(async () => extractButton().props.onClick());
+  assert.match(JSON.stringify(renderer.toJSON()), /Extraction timed out/);
+  assert.equal(extractButton().props.disabled, false);
+});

@@ -3,6 +3,8 @@ import Brand from "../Brand.jsx";
 import ScreenRecorder from "./ScreenRecorder.jsx";
 import "./demo.css";
 import { extractionJSON } from "./api.js";
+import { businessRequest, businessResultState } from "./business.js";
+import BusinessResult from "./BusinessResult.jsx";
 
 const configuredBase = (import.meta.env.VITE_API_BASE_URL || "").replace(
   /\/$/,
@@ -134,6 +136,8 @@ export default function ExtractionDemo() {
   const [upload, setUpload] = useState(null);
   const [preview, setPreview] = useState(sampleURL("statement.pdf"));
   const [mode, setMode] = useState("STREAM");
+  const [businessEnabled, setBusinessEnabled] = useState(false);
+  const business = businessRequest(mode, businessEnabled);
   const [capabilityMessage, setCapabilityMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(readyMessage);
@@ -312,7 +316,8 @@ export default function ExtractionDemo() {
         body = new FormData();
         body.append("file", upload);
         body.append("mode", mode);
-      } else body = JSON.stringify({ sample: selected.sample || selected.id, mode });
+        if (business.businessIntelligence) body.append("businessIntelligence", "true");
+      } else body = JSON.stringify({ sample: selected.sample || selected.id, mode, ...business });
       const { response, data } = await extractionJSON(
         `${apiBase}/api/v1/extract${upload ? "/upload" : ""}`,
         {
@@ -323,6 +328,8 @@ export default function ExtractionDemo() {
         request.current,
       );
       if (!response.ok) throw new Error(data.error || "Extraction failed.");
+      businessResultState(data, business.businessIntelligence);
+      if (!Array.isArray(data.tables)) throw new Error("The extraction service returned an invalid result.");
       setResult(data);
       setStatus(
         `Fresh extraction complete · ${data.tables.length} table${data.tables.length === 1 ? "" : "s"} · ${data.seconds}s${data.libraryVersion ? ` · ExtractPDF4J ${data.libraryVersion}` : ""}`,
@@ -346,11 +353,12 @@ export default function ExtractionDemo() {
           `curl -X POST "${apiBase || "https://YOUR-API-HOST"}/api/v1/extract/upload"`,
           '-F "file=@your-document.pdf"',
           `-F "mode=${mode}"`,
+          ...(business.businessIntelligence ? ['-F "businessIntelligence=true"'] : []),
         ]
       : [
           `curl -X POST "${apiBase || "https://YOUR-API-HOST"}/api/v1/extract"`,
           '-H "Content-Type: application/json"',
-          `-d '${JSON.stringify({ sample: selected?.sample || selected?.id || "statement", mode })}'`,
+          `-d '${JSON.stringify({ sample: selected?.sample || selected?.id || "statement", mode, ...business })}'`,
         ]
   ).join(" \\\n  ");
 
@@ -531,6 +539,7 @@ export default function ExtractionDemo() {
                     : mode === "OCR" ? "Extract document" : "Extract tables"}
               </button>
             </div>
+            {mode === "OCR" && <label className="demo-note"><input type="checkbox" checked={businessEnabled} disabled={busy || settings !== "ready"} onChange={e => { setBusinessEnabled(e.target.checked); reset(); }} /> Business intelligence (fields, records and reconciliation)</label>}
             {incompatibleImage && <p className="demo-warning">Select OCR mode to extract this image.</p>}
             <p
               className={
@@ -559,6 +568,7 @@ export default function ExtractionDemo() {
             {result?.warnings?.map((warning, i) => <p className="demo-warning" key={i}>{warning.page ? `Page ${warning.page}: ` : ""}{warning.message}</p>)}
             {result && !result.tables?.length && <p className="demo-warning">No tables detected. {result.document ? "See the recognised document below." : "This does not establish that the source has no text; try OCR."}</p>}
             {result?.mode === "OCR" && !result.document && <p className="demo-warning">No OCR document details were returned. Check the API version and capabilities.</p>}
+            {result?.businessIntelligence && <BusinessResult business={result.businessIntelligence} download={() => downloadFile(JSON.stringify(result.businessIntelligence, null, 2), "application/json", "business-intelligence.json")}/>}
             {result?.document && <DocumentResult document={result.document} />}
             {result?.tables?.map((table, index) => (
               <div key={table.filename}>
