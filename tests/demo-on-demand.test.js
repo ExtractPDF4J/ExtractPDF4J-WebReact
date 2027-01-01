@@ -81,7 +81,7 @@ test("opening, selecting a sample/mode and choosing a file never call the API", 
   assert.deepEqual(renderer.root.findByType("select").findAllByType("option")
     .map((option) => option.children[0]), config.availableModes);
   const file = new File(["%PDF-test"], "test.pdf", { type: "application/pdf" });
-  await act(async () => renderer.root.findByType("input")
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "file")
     .props.onChange({ target: { files: [file], value: "test.pdf" } }));
   assert.deepEqual(calls, ["/demo-config.json"]);
 });
@@ -116,7 +116,7 @@ test("a PDF is uploaded only after Extract tables is clicked", async () => {
     return json(url === "/demo-config.json" ? config : extraction);
   });
   const file = new File(["%PDF-test"], "test.pdf", { type: "application/pdf" });
-  await act(async () => renderer.root.findByType("input")
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "file")
     .props.onChange({ target: { files: [file], value: "test.pdf" } }));
   assert.equal(calls.length, 1);
   await act(async () => extractButton().props.onClick());
@@ -195,7 +195,7 @@ test("uploaded PDFs survive every mode card and dropdown change until samples ar
     return json(options?.method === "POST" ? extraction : { ...config, availableModes: modes });
   });
   const file = new File(["%PDF-uploaded-content"], "my-statement.pdf", { type: "application/pdf" });
-  await act(async () => renderer.root.findByType("input").props.onChange({
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "file").props.onChange({
     target: { files: [file], value: file.name },
   }));
   const preview = renderer.root.findByType("iframe").props.src;
@@ -270,7 +270,7 @@ test("image uploads stay local until an explicit OCR request and cannot be submi
   });
   await act(async () => renderer.root.findByType("select").props.onChange({ target: { value: "OCR" } }));
   const file = new File(["synthetic"], "scan.png", { type: "image/png" });
-  await act(async () => renderer.root.findByType("input").props.onChange({ target: { files: [file], value: file.name } }));
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "file").props.onChange({ target: { files: [file], value: file.name } }));
   assert.ok(renderer.root.findAllByType("img").some(img => img.props.alt === "Selected image document"));
   await act(async () => renderer.root.findByType("select").props.onChange({ target: { value: "STREAM" } }));
   assert.equal(extractButton().props.disabled, true);
@@ -294,4 +294,57 @@ test("capability check is manual and can fall back to an older server without se
   assert.equal(calls[1].url, config.apiBaseUrl + "/api/v1/modes");
   assert.equal(calls[1].options.method, "GET");
   assert.deepEqual(renderer.root.findByType("select").findAllByType("option").map(o => o.children[0]), config.availableModes);
+});
+
+test("business OCR is opt-in, displays empty and missing-result states without asserting candidates", async () => {
+  const calls = [];
+  const empty = { schemaVersion:1, scopes:[{page:1,kind:"UNRESOLVED",fields:[{role:"total", assertion:{state:"UNRESOLVED",candidateNotAsserted:"SHOULD_NOT_RENDER"}}]}], records:[], checks:[], links:[], issues:[], source:{evidence:[]} };
+  let reply = { ...extraction, mode:"OCR", businessIntelligence:empty };
+  await mount(async (url, options) => {
+    if (url === "/demo-config.json") return json({...config, availableModes:["STREAM","OCR"]});
+    calls.push(JSON.parse(options.body)); return json(reply);
+  });
+  await act(async () => renderer.root.findByType("select").props.onChange({target:{value:"OCR"}}));
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "checkbox").props.onChange({target:{checked:true}}));
+  await act(async () => extractButton().props.onClick());
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].businessIntelligence, true);
+  assert.match(JSON.stringify(renderer.toJSON()), /No supported business values/);
+  assert.doesNotMatch(JSON.stringify(renderer.toJSON()), /SHOULD_NOT_RENDER/);
+  reply = extraction;
+  await act(async () => extractButton().props.onClick());
+  assert.match(JSON.stringify(renderer.toJSON()), /Business intelligence was not returned/);
+  assert.doesNotMatch(JSON.stringify(renderer.toJSON()), /No supported business values/);
+});
+test("business OCR reports backend errors and timeouts", async () => {
+  let failure = 503;
+  await mount(async (url) => {
+    if (url === "/demo-config.json") return json({...config, availableModes:["STREAM","OCR"]});
+    if (failure === 503) return new Response(JSON.stringify({error:"Business intelligence is not available on this deployment."}), {status:503,headers:{"Content-Type":"application/json"}});
+    throw new DOMException("deadline", "AbortError");
+  });
+  await act(async () => renderer.root.findByType("select").props.onChange({target:{value:"OCR"}}));
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "checkbox").props.onChange({target:{checked:true}}));
+  await act(async () => extractButton().props.onClick());
+  assert.match(JSON.stringify(renderer.toJSON()), /not available on this deployment/);
+  failure = 504;
+  await act(async () => extractButton().props.onClick());
+  assert.match(JSON.stringify(renderer.toJSON()), /Extraction timed out/);
+  assert.equal(extractButton().props.disabled, false);
+});
+test("business view renders signed observed evidence and mismatch without changing the source", async () => {
+  const value = {state:"OBSERVED",observedText:"-30.00",page:2,sourceBox:[3,4,20,10],method:"literal",minimumRawConfidence:88,evidenceRefs:["token-2"]};
+  const claim = {role:"total",assertion:value};
+  const business = {schemaVersion:1,scopes:[{page:2,kind:"CLAIM",fields:[claim]}],records:[],links:[],issues:[],source:{evidence:[]},
+    checks:[{page:2,status:"MISMATCH",formula:"sum = total",target:claim,inputs:[claim],derived:{state:"DERIVED",value:"-31.00",currency:"NZD"},difference:"-1.00"}]};
+  await mount(async url => json(url === "/demo-config.json" ? {...config,availableModes:["STREAM","OCR"]} : {...extraction,businessIntelligence:business}));
+  await act(async () => renderer.root.findByType("select").props.onChange({target:{value:"OCR"}}));
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "checkbox").props.onChange({target:{checked:true}}));
+  await act(async () => extractButton().props.onClick());
+  const rendered = JSON.stringify(renderer.toJSON());
+  assert.match(rendered, /-30.00/);
+  assert.match(rendered, /-31.00/);
+  assert.match(rendered, /MISMATCH/);
+  assert.match(rendered, /Source evidence/);
+  assert.match(rendered, /Raw OCR score/);
 });

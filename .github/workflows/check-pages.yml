@@ -20,6 +20,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Preserve generated Pages build for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-build
+          path: docs/
+          include-hidden-files: true
+          retention-days: 7
       - name: Verify publishable Pages files
         run: |
           test -s docs/index.html

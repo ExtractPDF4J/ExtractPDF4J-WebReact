@@ -89,3 +89,14 @@ The optional legacy Python CLI helper in `backend/setup_engine.py` remains pinne
 to its independently verified 2.3.1 JAR/checksum. It is not used by the hosted
 Spring Boot API demo. Update that pin only after downloading and independently
 verifying the new CLI artifact; do not reuse the previous release's checksum.
+
+### Opt-in business document intelligence
+
+Select **OCR**, enable **Business intelligence**, then click Extract document.
+This sends the single existing sample/upload request with `businessIntelligence=true`.
+Requires the matching business-enabled API deployment; older deployments may return
+an unsupported-capability error. Legacy table/OCR requests are unchanged.
+Results distinguish unresolved claims, observed values with source evidence, and
+derived reconciliation findings. No source document should be sensitive or private.
+Run `npm ci && npm test && npm run build`; commit the generated Pages files and
+confirm the existing Pages verification succeeds before merging.
