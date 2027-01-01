@@ -81,7 +81,7 @@ test("opening, selecting a sample/mode and choosing a file never call the API", 
   assert.deepEqual(renderer.root.findByType("select").findAllByType("option")
     .map((option) => option.children[0]), config.availableModes);
   const file = new File(["%PDF-test"], "test.pdf", { type: "application/pdf" });
-  await act(async () => renderer.root.findByType("input")
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "file")
     .props.onChange({ target: { files: [file], value: "test.pdf" } }));
   assert.deepEqual(calls, ["/demo-config.json"]);
 });
@@ -116,7 +116,7 @@ test("a PDF is uploaded only after Extract tables is clicked", async () => {
     return json(url === "/demo-config.json" ? config : extraction);
   });
   const file = new File(["%PDF-test"], "test.pdf", { type: "application/pdf" });
-  await act(async () => renderer.root.findByType("input")
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "file")
     .props.onChange({ target: { files: [file], value: "test.pdf" } }));
   assert.equal(calls.length, 1);
   await act(async () => extractButton().props.onClick());
@@ -195,7 +195,7 @@ test("uploaded PDFs survive every mode card and dropdown change until samples ar
     return json(options?.method === "POST" ? extraction : { ...config, availableModes: modes });
   });
   const file = new File(["%PDF-uploaded-content"], "my-statement.pdf", { type: "application/pdf" });
-  await act(async () => renderer.root.findByType("input").props.onChange({
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "file").props.onChange({
     target: { files: [file], value: file.name },
   }));
   const preview = renderer.root.findByType("iframe").props.src;
@@ -270,7 +270,7 @@ test("image uploads stay local until an explicit OCR request and cannot be submi
   });
   await act(async () => renderer.root.findByType("select").props.onChange({ target: { value: "OCR" } }));
   const file = new File(["synthetic"], "scan.png", { type: "image/png" });
-  await act(async () => renderer.root.findByType("input").props.onChange({ target: { files: [file], value: file.name } }));
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "file").props.onChange({ target: { files: [file], value: file.name } }));
   assert.ok(renderer.root.findAllByType("img").some(img => img.props.alt === "Selected image document"));
   await act(async () => renderer.root.findByType("select").props.onChange({ target: { value: "STREAM" } }));
   assert.equal(extractButton().props.disabled, true);
@@ -331,4 +331,20 @@ test("business OCR reports backend errors and timeouts", async () => {
   await act(async () => extractButton().props.onClick());
   assert.match(JSON.stringify(renderer.toJSON()), /Extraction timed out/);
   assert.equal(extractButton().props.disabled, false);
+});
+test("business view renders signed observed evidence and mismatch without changing the source", async () => {
+  const value = {state:"OBSERVED",observedText:"-30.00",page:2,sourceBox:[3,4,20,10],method:"literal",minimumRawConfidence:88,evidenceRefs:["token-2"]};
+  const claim = {role:"total",assertion:value};
+  const business = {schemaVersion:1,scopes:[{page:2,kind:"CLAIM",fields:[claim]}],records:[],links:[],issues:[],source:{evidence:[]},
+    checks:[{page:2,status:"MISMATCH",formula:"sum = total",target:claim,inputs:[claim],derived:{state:"DERIVED",value:"-31.00",currency:"NZD"},difference:"-1.00"}]};
+  await mount(async url => json(url === "/demo-config.json" ? {...config,availableModes:["STREAM","OCR"]} : {...extraction,businessIntelligence:business}));
+  await act(async () => renderer.root.findByType("select").props.onChange({target:{value:"OCR"}}));
+  await act(async () => renderer.root.findAllByType("input").find(n => n.props.type === "checkbox").props.onChange({target:{checked:true}}));
+  await act(async () => extractButton().props.onClick());
+  const rendered = JSON.stringify(renderer.toJSON());
+  assert.match(rendered, /-30.00/);
+  assert.match(rendered, /-31.00/);
+  assert.match(rendered, /MISMATCH/);
+  assert.match(rendered, /Source evidence/);
+  assert.match(rendered, /Raw OCR score/);
 });
